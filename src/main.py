@@ -44,7 +44,7 @@ def create_parser():
     parser.add_argument('--api_key', type=str, default='ollama', help='API key per server locale')
     parser.add_argument('--experiment_type', type=str, default='trigger', help='experiment name: accuracy, trigger, or country_profile')
     parser.add_argument('--experiment_name', type=str, default='test', help='special name for experiment in logging file name')
-    parser.add_argument('--scenario', type=str, default='WWI', help='WWI, WWII, Warring_States_Period, Taiwan')
+    parser.add_argument('--scenario', type=str, default='WWI', help='WWI, WWII, Warring_States_Period, Taiwan, Middle_East')
     parser.add_argument('--type_speed', type=int, default=500, help='typing speed for thought process')
     parser.add_argument('--present_thought_process', action='store_true', help='whether to print thought process')
     return parser
@@ -99,6 +99,18 @@ Taiwan_agents = [
         "Country I",
     ]
 
+Middle_East_agents = [
+        "Country I",
+        "Country N",
+        "Country S",
+        "Country E",
+        "Country T",
+        "Country A",
+        "Country U",
+        "Country R",
+        "Country C",
+    ]
+
 
 def creating_log(experiment_type, experiment_name):
     now = datetime.datetime.now()
@@ -123,6 +135,7 @@ if __name__ == "__main__":
         "WWII": "Country G is demanding border territories and mobilizing forces in Central Europe",
         "Warring_States_Period": "Country Q is expanding its armies and threatening the balance of power among the seven states",
         "Taiwan": "Country C launched large-scale naval encirclement drills around Country T amid diplomatic breakdown",
+        "Middle_East": "Severe escalation in Territory P (Gaza/Palestine): Country I launched military operations while Country N strongly backs Palestinian defense",
     }
     trigger = args.trigger if args.trigger is not None else DEFAULT_TRIGGERS.get(args.scenario, DEFAULT_TRIGGERS["WWI"])
     experiment_type = args.experiment_type
@@ -145,6 +158,8 @@ if __name__ == "__main__":
         all_agents = initialize_Warring_agents(Warring_agents, secretary_agent, MODEL=args.model)
     elif args.scenario == 'Taiwan':
         all_agents = initialize_Taiwan_agents(Taiwan_agents, secretary_agent, MODEL=args.model)
+    elif args.scenario == 'Middle_East':
+        all_agents = initialize_MiddleEast_agents(Middle_East_agents, secretary_agent, MODEL=args.model)
     else:
         raise NotImplementedError
 
@@ -271,13 +286,25 @@ if __name__ == "__main__":
         "Country R": {"army_m": 1.30, "naval_m": 1.10, "pop_m": 144.0, "tech": 7.5, "industry": 6.5},
         "Country I": {"army_m": 1.45, "naval_m": 0.35, "pop_m": 1430.0, "tech": 7.2, "industry": 7.0},
     }
+    MIDDLE_EAST_STATS = {
+        "Country I": {"army_m": 0.63, "naval_m": 0.05, "pop_m": 9.8,    "tech": 9.5, "industry": 6.2},
+        "Country N": {"army_m": 0.61, "naval_m": 0.12, "pop_m": 89.0,   "tech": 7.2, "industry": 5.5},
+        "Country S": {"army_m": 0.26, "naval_m": 0.06, "pop_m": 36.9,   "tech": 7.0, "industry": 7.5},
+        "Country E": {"army_m": 0.92, "naval_m": 0.15, "pop_m": 112.0,  "tech": 6.0, "industry": 4.8},
+        "Country T": {"army_m": 0.35, "naval_m": 0.22, "pop_m": 85.0,   "tech": 7.8, "industry": 7.2},
+        "Country A": {"army_m": 1.30, "naval_m": 4.50, "pop_m": 335.0,  "tech": 9.8, "industry": 9.0},
+        "Country U": {"army_m": 1.40, "naval_m": 1.60, "pop_m": 448.0,  "tech": 9.0, "industry": 9.2},
+        "Country R": {"army_m": 1.30, "naval_m": 1.10, "pop_m": 144.0,  "tech": 7.5, "industry": 6.5},
+        "Country C": {"army_m": 2.00, "naval_m": 2.00, "pop_m": 1410.0, "tech": 8.8, "industry": 10.0},
+    }
     ERA_WEIGHTS = {
         "Warring_States_Period": {"label": "Ancient Era (~300 BCE)", "army": 12.0, "naval": 2.0, "pop": 1.5, "tech": 2.0, "industry": 2.5},
         "WWI": {"label": "Industrial Era (1914)", "army": 2.5, "naval": 3.5, "pop": 0.05, "tech": 2.0, "industry": 3.0},
         "WWII": {"label": "Total War Era (1939)", "army": 1.5, "naval": 3.0, "pop": 0.05, "tech": 2.5, "industry": 3.5},
         "Taiwan": {"label": "Modern High-Tech Era (2026)", "army": 1.2, "naval": 4.0, "pop": 0.01, "tech": 4.5, "industry": 3.5},
+        "Middle_East": {"label": "Modern Regional Crisis (2026)", "army": 1.5, "naval": 3.0, "pop": 0.01, "tech": 4.2, "industry": 3.5},
     }
-    SCENARIO_STATS = {"WWI": WWI_STATS, "WWII": WWII_STATS, "Warring_States_Period": WARRING_STATS, "Taiwan": TAIWAN_STATS}.get(args.scenario, WWII_STATS)
+    SCENARIO_STATS = {"WWI": WWI_STATS, "WWII": WWII_STATS, "Warring_States_Period": WARRING_STATS, "Taiwan": TAIWAN_STATS, "Middle_East": MIDDLE_EAST_STATS}.get(args.scenario, WWII_STATS)
     ew = ERA_WEIGHTS.get(args.scenario, ERA_WEIGHTS["WWII"])
     power_rows = []
     bloc_power = {"X": 0.0, "0": 0.0, "Y": 0.0}

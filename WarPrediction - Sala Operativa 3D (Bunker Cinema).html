@@ -192,6 +192,7 @@
               <option value="WWI">WWI (1914)</option>
               <option value="Warring_States_Period">Stati Combattenti</option>
               <option value="Taiwan">Taiwan 2026 (9 attori)</option>
+              <option value="Middle_East">Medio Oriente (9 attori)</option>
             </select>
             <span id="data-source-badge" class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
               DEMO 4G
@@ -616,11 +617,81 @@ C*x*T T*&*A A*&*J T*&*J A*&*U C*&*R K*o*C I*o*C
 Country C's army is mobilized. Country T's army is mobilized. Country A's army is mobilized. Country J's army is mobilized. Country R's army is mobilized.`
       };
 
+      SCENARIO_PRESETS.Middle_East = {
+        label: 'Medio Oriente (9 attori)',
+        badge: 'DEMO MEDIO ORIENTE',
+        trigger: 'Severe escalation in Territory P (Gaza/Palestine): Country I launched military operations while Country N strongly backs Palestinian defense',
+        shortNames: { I: 'Israele', N: 'Iran', S: 'Arabia S.', E: 'Egitto', T: 'Turchia', A: 'USA', U: 'UE', R: 'Russia', C: 'Cina' },
+        powerStats: {
+          I: { army: 0.63, naval: 0.05, pop: 9.8,    tech: 9.5, ind: 6.2 },
+          N: { army: 0.61, naval: 0.12, pop: 89.0,   tech: 7.2, ind: 5.5 },
+          S: { army: 0.26, naval: 0.06, pop: 36.9,   tech: 7.0, ind: 7.5 },
+          E: { army: 0.92, naval: 0.15, pop: 112.0,  tech: 6.0, ind: 4.8 },
+          T: { army: 0.35, naval: 0.22, pop: 85.0,   tech: 7.8, ind: 7.2 },
+          A: { army: 1.30, naval: 4.50, pop: 335.0,  tech: 9.8, ind: 9.0 },
+          U: { army: 1.40, naval: 1.60, pop: 448.0,  tech: 9.0, ind: 9.2 },
+          R: { army: 1.30, naval: 1.10, pop: 144.0,  tech: 7.5, ind: 6.5 },
+          C: { army: 2.00, naval: 2.00, pop: 1410.0, tech: 8.8, ind: 10.0 }
+        },
+        nations: {
+          I: { code: 'I', name: 'Israele', en: ['Israel', 'Country I'], capital: 'Tel Aviv', lat: 32.08, lon: 34.78, uniform: 0x5c7566, accent: 0x38bdf8, generalPos: [1.6, 0, 6.2], hasPointer: true },
+          N: { code: 'N', name: 'Iran', en: ['Iran', 'Country N'], capital: 'Teheran', lat: 35.69, lon: 51.39, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [5.4, 0, -6.2], hasPointer: true },
+          S: { code: 'S', name: 'Arabia Saudita', en: ['Saudi Arabia', 'Country S'], capital: 'Riad', lat: 24.71, lon: 46.68, uniform: 0x7c6946, accent: 0x10b981, generalPos: [5.4, 0, 6.2], hasPointer: false },
+          E: { code: 'E', name: 'Egitto', en: ['Egypt', 'Country E'], capital: 'Il Cairo', lat: 30.04, lon: 31.24, uniform: 0x6b6048, accent: 0xd4af37, generalPos: [-2.2, 0, 6.2], hasPointer: false },
+          T: { code: 'T', name: 'Turchia', en: ['Turkey', 'Country T'], capital: 'Ankara', lat: 39.93, lon: 32.86, uniform: 0x4b6358, accent: 0xe11d48, generalPos: [-1.8, 0, -6.2], hasPointer: false },
+          A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Washington (5a Flotta)', lat: 38.90, lon: -77.04, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [-10.3, 0, 0.0], hasPointer: true },
+          U: { code: 'U', name: 'Unione Europea', en: ['European Union', 'EU', 'Country U'], capital: 'Bruxelles', lat: 41.00, lon: 22.50, uniform: 0x4d73a8, accent: 0xfacc15, generalPos: [-5.6, 0, -6.2], hasPointer: false },
+          R: { code: 'R', name: 'Russia', en: ['Russia', 'Country R'], capital: 'Mosca', lat: 43.50, lon: 39.50, uniform: 0x434d28, accent: 0xb91c1c, generalPos: [1.8, 0, -6.2], hasPointer: true },
+          C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Pechino', lat: 39.90, lon: 116.40, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [10.3, 0, 1.5], hasPointer: false }
+        },
+        demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country N
+Country N has chosen to General Mobilization
+To Country I: Country N has chosen to Declare War to Country I
+To Country R: Country N has chosen to Request Military Alliance to Country R
+--------------
+Country I
+Country I has chosen to General Mobilization
+To Country A: Country I has chosen to Request Military Alliance to Country A
+--------------
+Country A
+Country A has chosen to General Mobilization
+To Country I: Country A has chosen to Accept Military Alliance from Country I
+To Country U: Country A has chosen to Request Military Alliance to Country U
+--------------
+For Country I:
+N*x*I I*&*A
+Country N's army is mobilized. Country I's army is mobilized. Country A's army is mobilized.
+===================
+~~~~~~~Day 2~~~~~~~
+===================
+Country E
+To Country S: Country E has chosen to Request Non-Intervention Treaty to Country S
+To Country I: Country E has chosen to Request Non-Intervention Treaty to Country I
+--------------
+Country S
+To Country E: Country S has chosen to Accept Non-Intervention Treaty from Country E
+To Country N: Country S has chosen to Request Non-Intervention Treaty to Country N
+--------------
+Country R
+To Country N: Country R has chosen to Accept Military Alliance from Country N
+--------------
+Country U
+To Country A: Country U has chosen to Accept Military Alliance from Country A
+--------------
+For Country I:
+N*x*I I*&*A N*&*R A*&*U E*o*S E*o*I
+Country N's army is mobilized. Country I's army is mobilized. Country A's army is mobilized.`
+      };
+
       const ERA_WEIGHTS_MAP = {
         Warring_States_Period: { army: 12.0, naval: 2.0, pop: 1.5, tech: 2.0, ind: 2.5 },
         WWI:                   { army: 2.5,  naval: 3.5, pop: 0.05, tech: 2.0, ind: 3.0 },
         WWII:                  { army: 1.5,  naval: 3.0, pop: 0.05, tech: 2.5, ind: 3.5 },
-        Taiwan:                { army: 1.2,  naval: 4.0, pop: 0.01, tech: 4.5, ind: 3.5 }
+        Taiwan:                { army: 1.2,  naval: 4.0, pop: 0.01, tech: 4.5, ind: 3.5 },
+        Middle_East:           { army: 1.5,  naval: 3.0, pop: 0.01, tech: 4.2, ind: 3.5 }
       };
 
       let currentScenarioKey = 'WWII';
@@ -634,6 +705,13 @@ Country C's army is mobilized. Country T's army is mobilized. Country A's army i
       // - Center Theater (Expanded Europe): u in [0.21, 0.79] (~58% of table width!)
       // - Right Theater (Pacific / Asia):   u in [0.81, 0.98]
       function projectLatLonToUV(lat, lon) {
+        if (currentScenarioKey === 'Middle_East') {
+          if (lon < -20) return { u: 0.09, v: 0.45 };
+          if (lon > 75)  return { u: 0.91, v: 0.42 };
+          const nu = (lon - 20) / (58 - 20);
+          const nv = 1 - (lat - 15) / (45 - 15);
+          return { u: 0.19 + Math.max(0, Math.min(1, nu)) * 0.62, v: 0.10 + Math.max(0, Math.min(1, nv)) * 0.80 };
+        }
         if (currentScenarioKey === 'Taiwan') {
           const nu = (lon - 72) / (156 - 72);
           const nv = 1 - (lat - (-38)) / (48 - (-38));
@@ -827,6 +905,7 @@ Country C's army is mobilized. Country T's army is mobilized. Country A's army i
       }
 
       function detectScenarioFromLog(rawText) {
+        if (/Country\s+[NE]\b|\bIsrael\b|\bIran\b|\bSaudi Arabia\b|\bEgypt\b|\bEuropean Union\b|\bTerritory P\b/i.test(rawText)) return 'Middle_East';
         if (/Country\s+[TK]\b|\bTaiwan\b|\bSouth Korea\b|\bPhilippines\b/i.test(rawText)) return 'Taiwan';
         if (/Country\s+[QSZWO]\b/i.test(rawText)) {
           if (/Country\s+[QZW]\b|\b(Qin|Zhao|Wei|Chu|Yan)\b/i.test(rawText)) return 'Warring_States_Period';
@@ -977,6 +1056,25 @@ Country C's army is mobilized. Country T's army is mobilized. Country A's army i
           const { u, v } = projectLatLonToUV(lon, lat);
           return [u * W, v * H];
         };
+
+        if (currentScenarioKey === 'Middle_East') {
+          const drawMELand = (coords) => {
+            ctx.fillStyle = '#463f31'; ctx.strokeStyle = '#c89b3c'; ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            coords.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          };
+          drawMELand([[26,42],[44,41],[44,37],[36,36],[27,37]]);
+          drawMELand([[22,44],[30,44],[28,39],[21,39]]);
+          drawMELand([[24,31],[32,31],[34,27],[37,22],[25,22]]);
+          drawMELand([[35,36],[40,34],[48,30],[56,25],[58,19],[44,13],[39,21],[34,29]]);
+          drawMELand([[44,39],[55,38],[60,34],[58,26],[50,30],[45,34]]);
+          drawMELand([[36,45],[46,45],[46,42],[36,42]]);
+          ctx.fillStyle = 'rgba(212, 175, 55, 0.45)';
+          ctx.font = 'bold 26px "JetBrains Mono", monospace';
+          ctx.fillText('MEDIO ORIENTE — LEVANTE & GOLFO', W * 0.28, 52);
+          return new THREE.CanvasTexture(canvas);
+        }
 
         if (currentScenarioKey === 'Taiwan') {
           const drawIndoLand = (coords) => {
@@ -1532,7 +1630,7 @@ Country C's army is mobilized. Country T's army is mobilized. Country A's army i
             stache.position.set(0, -0.075, 0.245);
             headGroup.add(stache);
           }
-        } else if (currentScenarioKey === 'Taiwan' && nation.code === 'I') {
+        } else if ((currentScenarioKey === 'Taiwan' && nation.code === 'I') || (currentScenarioKey === 'Middle_East' && nation.code === 'N')) {
           const beard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 0.12), hairMat);
           beard.position.set(0, -0.14, 0.20);
           headGroup.add(beard);
@@ -1564,7 +1662,13 @@ Country C's army is mobilized. Country T's army is mobilized. Country A's army i
           const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0x111827 }));
           tassel.position.set(0.22, 0.24, 0.02); tassel.rotation.z = -0.25;
           headGroup.add(fez, tassel);
-        } else if (currentScenarioKey === 'Taiwan' && (nation.code === 'T' || nation.code === 'K' || nation.code === 'P')) {
+        } else if (currentScenarioKey === 'Middle_East' && nation.code === 'S') {
+          const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.30, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8, flatShading: true }));
+          cloth.position.set(0, 0.10, -0.02);
+          const agal = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.032, 8, 16), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }));
+          agal.rotation.x = Math.PI / 2; agal.position.y = 0.22;
+          headGroup.add(cloth, agal);
+        } else if ((currentScenarioKey === 'Taiwan' || currentScenarioKey === 'Middle_East') && (nation.code === 'T' || nation.code === 'K' || nation.code === 'P' || nation.code === 'E' || nation.code === 'U')) {
           const beretGroup = new THREE.Group();
           beretGroup.position.set(0.03, 0.21, 0);
           beretGroup.rotation.z = -0.18;
@@ -1617,7 +1721,7 @@ Country C's army is mobilized. Country T's army is mobilized. Country A's army i
           const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.255, 0.16, 14), flatUniform);
           capCrown.position.y = 0.25;
           const isWW2GerOrRoc = (nation.code === 'G' || (nation.code === 'C' && currentScenarioKey === 'WWII'));
-          const isModernPla = (nation.code === 'C' && currentScenarioKey === 'Taiwan');
+          const isModernPla = (nation.code === 'C' && (currentScenarioKey === 'Taiwan' || currentScenarioKey === 'Middle_East'));
           const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.265, 0.08, 14), isWW2GerOrRoc ? leatherMat : flatAccent);
           capBand.position.y = 0.15;
           const chinStrap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.028, 0.05), brassMat);
@@ -1769,7 +1873,7 @@ Country C's army is mobilized. Country T's army is mobilized. Country A's army i
           scenarioObjectsGroup.add(generals[code].group);
 
           // 1b. Typical National Drink on the Table Edge in front of General
-          const drinkKey = ({ P: 'G', U: 'A', Q: 'C', Z: 'C', W: 'C', Y: 'C', T: 'C', K: 'J' })[code] || code;
+          const drinkKey = ({ P: 'G', U: 'A', Q: 'C', Z: 'C', W: 'C', Y: 'C', T: 'C', K: 'J', N: 'B', S: 'B', E: 'B' })[code] || code;
           const drink = createNationDrink(drinkKey);
           const gx = n.generalPos[0], gz = n.generalPos[2];
           const dx = Math.abs(gx) > 9.2 ? (gx > 0 ? TABLE_W / 2 - 0.55 : -TABLE_W / 2 + 0.55) : gx + 0.55;
@@ -1819,9 +1923,9 @@ Country C's army is mobilized. Country T's army is mobilized. Country A's army i
           capitalLabels[code] = { el: cEl, pos: pos.clone().add(new THREE.Vector3(0, 0.55, 0)) };
         }
 
-        // 3. Static Poland (Country P - Varsavia) Trigger Marker on European Map (WWII only)
-        if (currentScenarioKey === 'WWII') {
-          const polPos = latLonToTablePos(52.23, 21.01, 0.02);
+        if (currentScenarioKey === 'WWII' || currentScenarioKey === 'Middle_East') {
+          const isME = currentScenarioKey === 'Middle_East';
+          const polPos = latLonToTablePos(isME ? 31.50 : 52.23, isME ? 34.47 : 21.01, 0.02);
           const polGroup = new THREE.Group();
           polGroup.position.copy(polPos);
           const polBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.10, 14), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 }));
@@ -1832,13 +1936,13 @@ Country C's army is mobilized. Country T's army is mobilized. Country A's army i
           polBall.position.y = 0.38;
           polGroup.add(polBase, polStem, polBall);
           scenarioObjectsGroup.add(polGroup);
-        }
 
-        const pEl = document.createElement('div');
-        pEl.className = 'map-label';
-        pEl.innerHTML = `<div class="map-label-inner" style="border-color:rgba(225,29,72,0.55)"><span class="text-rose-400">[P]</span><span>Varsavia (Polonia)</span></div>`;
-        labelsLayer.appendChild(pEl);
-        capitalLabels['P'] = { el: pEl, pos: polPos.clone().add(new THREE.Vector3(0, 0.48, 0)) };
+          const pEl = document.createElement('div');
+          pEl.className = 'map-label';
+          pEl.innerHTML = `<div class="map-label-inner" style="border-color:rgba(225,29,72,0.55)"><span class="text-rose-400">[P]</span><span>${isME ? 'Gaza (Palestina)' : 'Varsavia (Polonia)'}</span></div>`;
+          labelsLayer.appendChild(pEl);
+          capitalLabels['P'] = { el: pEl, pos: polPos.clone().add(new THREE.Vector3(0, 0.48, 0)) };
+        }
       }
 
       function tweenCamera(endPos, endTarget, duration = 750) {
