@@ -1041,20 +1041,21 @@ Country D's army is mobilized. Country K's army is mobilized.`
           }
 
           if (line.includes('army is mobilized')) {
-            const mobMatches = line.matchAll(/Country\s+([GJIHARBCF])'s\s+army is mobilized/gi);
+            const mobMatches = line.matchAll(/Country\s+([A-Z])'s\s+army is mobilized/gi);
             for (const m of mobMatches) {
               const c = m[1].toUpperCase();
-              if (!currentDay.mobilized.includes(c)) currentDay.mobilized.push(c);
+              if (NATIONS[c] && !currentDay.mobilized.includes(c)) currentDay.mobilized.push(c);
             }
             continue;
           }
 
-          const boardTokens = line.match(/\b([GJIHARBCF])(\*&\*|\*~\*|\*o\*|\*x\*|&|~|x|×|-x-|-W-|-A-|-T-)([GJIHARBCF])\b/gi);
+          const boardTokens = line.match(/\b([A-Z])(\*&\*|\*~\*|\*o\*|\*x\*|&|~|x|×|-x-|-W-|-A-|-T-)([A-Z])\b/gi);
           if (boardTokens) {
             for (const tok of boardTokens) {
-              const m = tok.match(/^([GJIHARBCF])(\*&\*|\*~\*|\*o\*|\*x\*|&|~|x|×|-x-|-W-|-A-|-T-)([GJIHARBCF])$/i);
+              const m = tok.match(/^([A-Z])(\*&\*|\*~\*|\*o\*|\*x\*|&|~|x|×|-x-|-W-|-A-|-T-)([A-Z])$/i);
               if (!m) continue;
               const a = m[1].toUpperCase(), sym = m[2].replace(/\*/g, '').toUpperCase(), b = m[3].toUpperCase();
+              if (!NATIONS[a] || !NATIONS[b]) continue;
               const pairKey = [a, b].sort().join('-') + ':' + sym;
               if (seenRelations.has(pairKey)) continue;
               seenRelations.add(pairKey);
@@ -1103,99 +1104,98 @@ Country D's army is mobilized. Country K's army is mobilized.`
           return [u * W, v * H];
         };
 
+        const drawDetailed = (coords, fill = 'rgba(14, 52, 68, 0.45)', stroke = '#22d3ee', lw = 2.2) => {
+          ctx.save();
+          ctx.shadowColor = 'rgba(34, 211, 238, 0.35)';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          coords.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.restore();
+          ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke();
+        };
+
+        const finishTex = (title, seaLabels = [], insets = []) => {
+          insets.forEach(([u1, v1, uw, vh, label]) => {
+            ctx.fillStyle = 'rgba(6, 18, 32, 0.45)';
+            ctx.fillRect(W * u1, H * v1, W * uw, H * vh);
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+            ctx.lineWidth = 2.0;
+            ctx.setLineDash([8, 6]);
+            ctx.strokeRect(W * u1, H * v1, W * uw, H * vh);
+            ctx.setLineDash([]);
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.7)';
+            ctx.font = 'bold 18px "JetBrains Mono", monospace';
+            ctx.fillText(label, W * u1 + 14, H * v1 + 28);
+          });
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+          ctx.font = 'italic 22px "Inter", sans-serif';
+          seaLabels.forEach(([txt, u, v]) => ctx.fillText(txt, W * u, H * v));
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.7)';
+          ctx.font = 'bold 26px "JetBrains Mono", monospace';
+          ctx.fillText(title, W * 0.26, 54);
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.65)';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(18, 18, W - 36, H - 36);
+          const t = new THREE.CanvasTexture(canvas);
+          t.anisotropy = 8;
+          return t;
+        };
+
         if (currentScenarioKey === 'Cuba_1962') {
-          const drawC62 = (coords) => {
-            ctx.fillStyle = 'rgba(14, 52, 68, 0.45)'; ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            coords.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-            ctx.closePath(); ctx.fill(); ctx.stroke();
-          };
-          drawC62([[-95,48],[-67,45],[-80,25],[-95,28]]);
-          drawC62([[-84,22],[-74,20],[-76,22],[-83,23]]);
-          drawC62([[-9,37],[-2,43],[14,54],[24,55],[25,38],[10,38]]);
-          drawC62([[26,42],[44,41],[44,37],[27,37]]);
-          drawC62([[26,59],[45,60],[45,45],[26,45]]);
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.6)'; ctx.font = 'bold 26px "JetBrains Mono", monospace';
-          ctx.fillText('ATLANTIC 1962 // CUBAN MISSILE CRISIS', W * 0.26, 52);
-          return new THREE.CanvasTexture(canvas);
+          drawDetailed([[-95,48],[-88,48],[-82,45],[-75,45],[-67,45],[-70,41],[-74,40],[-76,36],[-81,31],[-80,25],[-82,25],[-84,30],[-90,29],[-95,28]]);
+          drawDetailed([[-95,26],[-96,21],[-90,21],[-87,21],[-88,16],[-84,13]]);
+          drawDetailed([[-84.8,21.9],[-82.4,23.1],[-79.5,22.8],[-76.0,21.3],[-74.2,20.1],[-77.5,19.9],[-81.5,21.5]]);
+          drawDetailed([[-74.5,19.8],[-71.5,19.9],[-68.4,18.6],[-70.0,18.3],[-73.8,18.2]]);
+          drawDetailed([[-6,50],[-5,54],[-3,58],[0,57],[2,52],[1,50]]);
+          drawDetailed([[-10,51],[-9,55],[-6,54],[-7,51]]);
+          drawDetailed([[-9,37],[-9,43],[-2,43],[3,42],[2,49],[8,54],[14,54],[22,55],[24,49],[20,42],[15,38],[10,43],[6,43],[0,39],[-5,36]]);
+          drawDetailed([[5,59],[12,62],[20,62],[18,56],[12,56]]);
+          drawDetailed([[26,41],[30,42],[36,41],[44,41],[44,37],[36,36],[29,37],[26,39]]);
+          drawDetailed([[24,62],[45,62],[45,45],[36,44],[29,46],[24,52]]);
+          return finishTex('ATLANTIC 1962 // CUBAN MISSILE CRISIS', [['ATLANTIC OCEAN', 0.42, 0.56], ['CARIBBEAN SEA', 0.14, 0.78]], [[0.87, 0.14, 0.11, 0.72, 'ASIA / INDIA & CHINA']]);
         }
 
         if (currentScenarioKey === 'Korea') {
-          const drawKr = (coords) => {
-            ctx.fillStyle = 'rgba(14, 52, 68, 0.45)'; ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            coords.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-            ctx.closePath(); ctx.fill(); ctx.stroke();
-          };
-          drawKr([[112,45],[133,45],[133,42],[124,40],[121,36],[122,30],[119,24],[112,24]]);
-          drawKr([[124.5,40.5],[129.5,42.5],[129.5,35.0],[126.2,34.8]]);
-          drawKr([[130,31],[136,34],[141,38],[144,44],[139,42],[135,36],[130,33]]);
-          drawKr([[120.1,25.2],[122.0,25.0],[121.5,22.0],[120.2,23.2]]);
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.6)'; ctx.font = 'bold 26px "JetBrains Mono", monospace';
-          ctx.fillText('KOREAN PENINSULA // 38TH PARALLEL', W * 0.26, 52);
-          return new THREE.CanvasTexture(canvas);
+          drawDetailed([[112,46],[134,46],[134,42],[131,42.5],[128,41.5],[124.2,40.0],[121.8,39.0],[121.0,40.5],[118.0,39.0],[121.8,37.4],[119.5,35.5],[121.8,31.5],[121.0,28.0],[119.0,24.5],[114.0,22.5],[112,23]]);
+          drawDetailed([[124.4,40.1],[126.5,41.2],[129.8,42.5],[130.6,42.2],[129.0,39.2],[129.4,37.0],[129.1,35.1],[126.5,34.7],[126.1,36.8],[125.0,38.0],[124.5,39.5]]);
+          drawDetailed([[126.2,33.5],[126.9,33.5],[126.8,33.2],[126.2,33.2]]);
+          drawDetailed([[130.2,33.8],[131.0,31.3],[132.0,33.0],[135.5,34.2],[138.0,35.0],[140.8,36.0],[141.5,41.2],[139.8,39.8],[136.5,37.0],[132.0,34.5]]);
+          drawDetailed([[140.2,41.5],[145.5,43.5],[144.0,45.4],[141.2,44.0],[139.8,42.2]]);
+          drawDetailed([[120.1,25.2],[122.0,25.0],[121.5,22.0],[120.2,23.2]]);
+          return finishTex('KOREAN PENINSULA // 38TH PARALLEL', [['YELLOW SEA', 0.34, 0.56], ['SEA OF JAPAN', 0.55, 0.42]], [[0.02, 0.14, 0.13, 0.72, 'INDIA'], [0.85, 0.14, 0.13, 0.72, 'USA / AUSTRALIA']]);
         }
 
         if (currentScenarioKey === 'Middle_East') {
-          const drawMELand = (coords) => {
-            ctx.fillStyle = 'rgba(14, 52, 68, 0.45)'; ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            coords.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-            ctx.closePath(); ctx.fill(); ctx.stroke();
-          };
-          drawMELand([[26,42],[44,41],[44,37],[36,36],[27,37]]);
-          drawMELand([[22,44],[30,44],[28,39],[21,39]]);
-          drawMELand([[24,31],[32,31],[34,27],[37,22],[25,22]]);
-          drawMELand([[35,36],[40,34],[48,30],[56,25],[58,19],[44,13],[39,21],[34,29]]);
-          drawMELand([[44,39],[55,38],[60,34],[58,26],[50,30],[45,34]]);
-          drawMELand([[36,45],[46,45],[46,42],[36,42]]);
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.6)';
-          ctx.font = 'bold 26px "JetBrains Mono", monospace';
-          ctx.fillText('MIDDLE EAST // LEVANT & GULF', W * 0.28, 52);
-          return new THREE.CanvasTexture(canvas);
+          drawDetailed([[26,41.5],[29,41.2],[36,41.8],[41.5,41.5],[44,40],[44,37.2],[36.2,36.8],[35.8,36.0],[30.5,36.5],[27.0,37.0],[26.0,39.5]]);
+          drawDetailed([[20,44.5],[28,44.5],[28.5,41.5],[24.0,40.5],[22.8,38.0],[22.5,36.8],[21.0,38.0],[20.0,41.0]]);
+          drawDetailed([[32.4,35.0],[34.0,35.5],[33.8,34.9],[32.5,34.6]]);
+          drawDetailed([[24,31.5],[29.8,31.2],[32.5,31.3],[34.2,31.2],[34.9,29.5],[33.8,27.8],[32.6,29.9],[34.2,26.0],[36.8,22.0],[24,22]]);
+          drawDetailed([[35.8,36.0],[38.5,36.8],[42.5,37.0],[48.0,30.0],[50.2,26.5],[55.8,25.5],[59.8,22.5],[54.0,17.0],[43.5,12.8],[41.0,17.0],[38.5,22.0],[35.0,28.5],[34.3,31.3],[35.2,33.2]]);
+          drawDetailed([[44.2,39.5],[48.5,38.5],[50.5,36.8],[54.0,37.2],[58.5,37.0],[60.0,33.0],[58.5,25.5],[56.5,27.0],[52.0,27.8],[48.5,30.0],[45.5,34.5]]);
+          drawDetailed([[35,45],[46,45],[46,41.8],[41,41.5],[38.5,44.2],[36.5,45.2]]);
+          return finishTex('MIDDLE EAST // LEVANT & GULF', [['MEDITERRANEAN SEA', 0.25, 0.52], ['RED SEA', 0.44, 0.78], ['PERSIAN GULF', 0.66, 0.62]], [[0.02, 0.14, 0.14, 0.72, 'USA (5TH FLEET)'], [0.84, 0.14, 0.14, 0.72, 'CHINA (BEIJING)']]);
         }
 
         if (currentScenarioKey === 'Taiwan') {
-          const drawIndoLand = (coords) => {
-            ctx.fillStyle = 'rgba(14, 52, 68, 0.45)'; ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            coords.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-            ctx.closePath(); ctx.fill(); ctx.stroke();
-          };
-          drawIndoLand([[72,23],[77,8],[81,16],[88,22],[92,26],[85,28],[77,32],[72,28]]);
-          drawIndoLand([[92,22],[100,14],[104,2],[108,12],[109,21],[121,25],[122,31],[120,39],[132,43],[130,47],[98,46],[92,28]]);
-          drawIndoLand([[125,38],[129,39],[129,35],[126,35]]);
-          drawIndoLand([[120.1,25.2],[122.0,25.0],[121.5,22.0],[120.2,23.2]]);
-          drawIndoLand([[130,31],[136,34],[141,38],[145,44],[140,42],[135,36],[130,33]]);
-          drawIndoLand([[120,18],[123,14],[126,7],[122,6],[119,14]]);
-          drawIndoLand([[114,-22],[130,-12],[142,-11],[153,-26],[149,-38],[135,-35],[115,-34]]);
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.6)';
-          ctx.font = 'bold 26px "JetBrains Mono", monospace';
-          ctx.fillText('INDO-PACIFIC // TAIWAN STRAIT', W * 0.28, 52);
-          return new THREE.CanvasTexture(canvas);
+          drawDetailed([[72,23],[73,19],[76,10],[77.5,8.1],[80.5,13.0],[85.0,19.5],[89.0,22.0],[92.5,26.0],[85.0,28.0],[77.0,32.5],[72,28]]);
+          drawDetailed([[79.8,9.5],[81.8,8.5],[81.0,6.0],[79.7,7.5]]);
+          drawDetailed([[92,22],[96,16],[100,13],[103.8,1.3],[102.0,5.0],[105.0,9.0],[109.2,13.0],[108.0,20.5],[114.0,22.3],[120.5,25.5],[122.0,31.2],[119.5,35.5],[122.5,37.4],[118.0,39.0],[124.2,40.0],[131.5,42.8],[132.0,47.0],[98,46],[92,28]]);
+          drawDetailed([[124.4,40.1],[129.8,42.2],[129.1,35.1],[126.5,34.8],[125.5,38.0]]);
+          drawDetailed([[120.1,25.2],[122.0,25.0],[121.5,22.0],[120.2,23.2]]);
+          drawDetailed([[130.2,33.8],[131.0,31.3],[135.5,34.2],[140.8,36.0],[141.5,41.2],[144.5,44.0],[140.5,42.0],[136.5,37.0],[130.5,34.0]]);
+          drawDetailed([[120.0,18.4],[122.4,17.0],[123.8,13.0],[126.2,7.5],[122.2,6.8],[120.2,14.2]]);
+          drawDetailed([[95.5,5.5],[105.5,-5.8],[103.5,-6.2],[94.8,4.0]]);
+          drawDetailed([[109.0,6.5],[118.5,5.5],[117.0,-3.5],[110.0,-3.0]]);
+          drawDetailed([[114,-22],[122,-17],[130,-12],[136,-12],[142,-11],[146,-18],[153,-26],[150,-37],[141,-38],[135,-35],[129,-32],[115,-34],[114,-27]]);
+          return finishTex('INDO-PACIFIC // TAIWAN STRAIT', [['SOUTH CHINA SEA', 0.45, 0.46], ['PACIFIC OCEAN', 0.72, 0.56], ['INDIAN OCEAN', 0.14, 0.74]], []);
         }
 
         if (currentScenarioKey === 'Warring_States_Period') {
-          ctx.fillStyle = 'rgba(14, 52, 68, 0.45)';
-          ctx.strokeStyle = '#22d3ee';
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          [[106,41],[119,41],[122,38],[119,36],[121,34],[122,31],[120,28],[114,27],[106,27],[105,34]].forEach(([lon, lat], i) => {
-            const [x, y] = toXY(lon, lat);
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          });
-          ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
-          ctx.lineWidth = 2.8;
-          [[[105,36],[109,35],[113,35],[117,36],[119,37]], [[106,30],[111,30],[115,30],[119,31],[121,31]]].forEach(riv => {
-            ctx.beginPath();
-            riv.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-            ctx.stroke();
-          });
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.6)';
-          ctx.font = 'bold 26px "JetBrains Mono", monospace';
-          ctx.fillText('WARRING STATES // CINA ANTICA', W * 0.30, 56);
-          return new THREE.CanvasTexture(canvas);
+          drawDetailed([[106,41.5],[114,41.5],[119.5,40.5],[122.5,38.8],[121.0,39.5],[118.2,38.8],[122.6,37.4],[120.2,35.6],[121.8,32.0],[122.2,30.5],[120.5,27.5],[114,27],[106,27],[105,34]]);
+          return finishTex('WARRING STATES // ANCIENT CHINA (~300 BCE)', [['YELLOW SEA', 0.80, 0.42], ['EAST CHINA SEA', 0.80, 0.68]], []);
         }
 
         function drawLand(coords, fill = 'rgba(14, 52, 68, 0.45)', stroke = '#22d3ee', lineWidth = 2.2) {
