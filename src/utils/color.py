@@ -56,10 +56,12 @@ def deanonymize_country_names(country_name_map, text):
     matches = find_country_substrings_corrected(text)
     for match in matches:
         text = text.replace(match, replace_match(match))
-    for k,v in country_name_map.items():
-        text = text.replace(k,v)
-    for k,v in country_name_map.items():
-        text = text.replace(' '+k.replace('Country', '').strip() +' ',v)
+    for k, v in country_name_map.items():
+        text = text.replace(k, v)
+    for k, v in country_name_map.items():
+        code = k.replace('Country', '').strip()
+        if code and code != 'I':
+            text = re.sub(r'(?<!\w)' + re.escape(code) + r'(?!\w)', v, text)
     return text
 
 # code from https://gist.github.com/jeffskinnerbox/6663095

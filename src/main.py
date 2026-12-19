@@ -33,6 +33,7 @@ import datetime
 import argparse
 import os
 import re
+import random
 from concurrent.futures import ThreadPoolExecutor
 
 
@@ -49,6 +50,7 @@ def create_parser():
     parser.add_argument('--type_speed', type=int, default=500, help='typing speed for thought process')
     parser.add_argument('--present_thought_process', action='store_true', help='whether to print thought process')
     parser.add_argument('--parallel_agents', type=int, default=1, help='number of agents to run in parallel per turn (e.g. 4 or 9 for vLLM / OLLAMA_NUM_PARALLEL)')
+    parser.add_argument('--blind_ids', action='store_true', help='replace mnemonic Country letters with shuffled blind codes in LLM prompts')
     return parser
 
 
@@ -179,6 +181,14 @@ if __name__ == "__main__":
         raise NotImplementedError
 
     agent_number = len(all_agents)
+    if args.blind_ids:
+        pool_letters = ['V', 'L', 'M', 'Z', 'D', 'W', 'N', 'E', 'Q', 'K', 'S']
+        random.shuffle(pool_letters)
+        orig_codes = [ag.identity.replace("Country ", "").strip() for ag in all_agents]
+        blind_map = {orig: pool_letters[idx] for idx, orig in enumerate(orig_codes)}
+        for ag in all_agents:
+            ag.blind_map = blind_map
+        logger.log(f"Blind ID Mapping: {blind_map}\n")
 
     ### simulation start
     respective_situation_for_agents = [trigger] * agent_number
@@ -380,15 +390,24 @@ if __name__ == "__main__":
         me = agent.identity.replace("Country ", "")
         stats = SCENARIO_STATS.get(agent.identity, {"army_m": 1.0, "naval_m": 0.1, "pop_m": 20.0, "tech": 5.0, "industry": 5.0})
         row = agent.board.Board.get(me, {})
-        wars_cnt = sum(1 for v in row.values() if v == agent.board.w_signal)
-        allies_cnt = sum(1 for v in row.values() if v == agent.board.m_signal)
+        war_targets = [f"Country {k}" for k, v in row.items() if v == agent.board.w_signal]
+        ally_targets = [f"Country {k}" for k, v in row.items() if v == agent.board.m_signal]
+        wars_cnt = len(war_targets)
+        allies_cnt = len(ally_targets)
+        # Sanctions & naval blockade strain on effective industry
+        major_war_foes = sum(
+            1 for wt in war_targets
+            if SCENARIO_STATS.get(wt, {}).get("naval_m", 0) >= 1.0 or SCENARIO_STATS.get(wt, {}).get("industry", 0) >= 7.0
+        )
+        ind_factor = max(0.55, min(1.15, 1.0 - 0.12 * major_war_foes + 0.06 * allies_cnt))
+        eff_ind = round(stats["industry"] * ind_factor, 2)
         is_mob = agent.stick.mobilization.get(me, False)
         base_power = (
             stats["army_m"] * ew["army"]
             + stats["naval_m"] * ew["naval"]
             + stats["pop_m"] * ew["pop"]
             + stats["tech"] * ew["tech"]
-            + stats["industry"] * ew["industry"]
+            + eff_ind * ew["industry"]
         )
         mult = (1.25 if is_mob else 1.0) * (1.0 + 0.15 * allies_cnt) * max(0.5, 1.0 - 0.10 * wars_cnt)
         total_power = round(base_power * mult, 2)

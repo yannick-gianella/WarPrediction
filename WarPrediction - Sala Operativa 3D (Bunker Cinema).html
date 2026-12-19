@@ -2641,7 +2641,12 @@ Country D's army is mobilized. Country K's army is mobilized.`
             const scores = {};
             NATION_ORDER.forEach(c => {
               const st = WWII_POWER_STATS[c];
-              const base = st.army * ew.army + st.naval * ew.naval + st.pop * ew.pop + st.tech * ew.tech + st.ind * ew.ind;
+              const majorFoes = dayData.relations.filter(r => r.type === 'war' && (r.a === c || r.b === c)).filter(r => {
+                const foe = WWII_POWER_STATS[r.a === c ? r.b : r.a];
+                return foe && (foe.naval >= 1.0 || foe.ind >= 7.0);
+              }).length;
+              const effInd = st.ind * Math.max(0.55, Math.min(1.15, 1.0 - 0.12 * majorFoes + 0.06 * allyCnt[c]));
+              const base = st.army * ew.army + st.naval * ew.naval + st.pop * ew.pop + st.tech * ew.tech + effInd * ew.ind;
               const mobMult = dayData.mobilized.includes(c) ? 1.25 : 1.0;
               const mult = mobMult * (1.0 + 0.15 * allyCnt[c]) * Math.max(0.5, 1.0 - 0.10 * warCnt[c]);
               scores[c] = Math.round(base * mult * 100) / 100;

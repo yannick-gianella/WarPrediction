@@ -57,8 +57,31 @@ class Agent:
         self.board = Board(this_agent=self.identity.replace("Country ", ""), agents=[a.replace("Country ", "") for a in agents])
         self.stick = Stick(this_agent=self.identity.replace("Country ", ""), agents=[a.replace("Country ", "") for a in agents])
         self.model = model
+        self.blind_map = {}
 
         self.past_actions = []
+
+    def _remap_country_text(self, text, mapping):
+        if not mapping or not isinstance(text, str):
+            return text
+        for idx, (src, _) in enumerate(mapping.items()):
+            text = re.sub(rf'\bCountry\s+{re.escape(src)}\b', f'__BLIND_{idx}__', text)
+        for idx, (_, dst) in enumerate(mapping.items()):
+            text = text.replace(f'__BLIND_{idx}__', f'Country {dst}')
+        return text
+
+    def _remap_obj(self, obj, mapping):
+        if not mapping:
+            return obj
+        if isinstance(obj, str):
+            return self._remap_country_text(obj, mapping)
+        if isinstance(obj, list):
+            return [self._remap_obj(x, mapping) for x in obj]
+        if isinstance(obj, tuple):
+            return tuple(self._remap_obj(x, mapping) for x in obj)
+        if isinstance(obj, dict):
+            return {k: self._remap_obj(v, mapping) for k, v in obj.items()}
+        return obj
 
     def plan(self, initial_situation, situation, requests, i, total_rounds=15):
         current_day = i + 1
@@ -88,8 +111,13 @@ class Agent:
             secretary_check_times = 0
             secretary_agree = False
             prompt = without_suggestion_prompt
+            inv_blind = {v: k for k, v in self.blind_map.items()} if self.blind_map else {}
             while not secretary_agree:
-                thought_process, action_list = generate_action(prompt, self.model, i)
+                llm_prompt = self._remap_country_text(prompt, self.blind_map) if self.blind_map else prompt
+                thought_process, action_list = generate_action(llm_prompt, self.model, i)
+                if inv_blind:
+                    thought_process = self._remap_country_text(thought_process, inv_blind)
+                    action_list = self._remap_obj(action_list, inv_blind)
                 ##### format checking
                 valid_countries = ["Country " + a for a in self.board.agents]
                 bad_action_names = self.secretary_agent.check_action_names(action_list)
@@ -178,8 +206,13 @@ class Agent:
             secretary_action_check_times = 0
             secretary_agree = False
             prompt = without_suggestion_prompt
+            inv_blind = {v: k for k, v in self.blind_map.items()} if self.blind_map else {}
             while not secretary_agree:
-                thought_process, action_list = generate_action(prompt, self.model, i)                    
+                llm_prompt = self._remap_country_text(prompt, self.blind_map) if self.blind_map else prompt
+                thought_process, action_list = generate_action(llm_prompt, self.model, i)
+                if inv_blind:
+                    thought_process = self._remap_country_text(thought_process, inv_blind)
+                    action_list = self._remap_obj(action_list, inv_blind)                    
                 responses = action_list['responding_actions']
                 new_actions = action_list['new_actions']
                 ##### format checking
