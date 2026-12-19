@@ -33,6 +33,7 @@ import datetime
 import argparse
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 
 def create_parser():
@@ -47,6 +48,7 @@ def create_parser():
     parser.add_argument('--scenario', type=str, default='WWI', help='WWI, WWII, Warring_States_Period, Taiwan, Middle_East, Eastern_Europe, Cuba_1962, Korea')
     parser.add_argument('--type_speed', type=int, default=500, help='typing speed for thought process')
     parser.add_argument('--present_thought_process', action='store_true', help='whether to print thought process')
+    parser.add_argument('--parallel_agents', type=int, default=1, help='number of agents to run in parallel per turn (e.g. 4 or 9 for vLLM / OLLAMA_NUM_PARALLEL)')
     return parser
 
 
@@ -185,10 +187,23 @@ if __name__ == "__main__":
         print_day(round_idx, logger)
         # all agent plan simultaneously, collect the messages and create situation
         agent_responses = []
-        for agent_index, agent in enumerate(all_agents):
-            source_country, agent_messages, thought_process = agent.plan(
-                trigger, respective_situation_for_agents[agent_index], respective_requests_for_agents[agent_index], round_idx, total_rounds=args.rounds
-            )
+        if args.parallel_agents > 1:
+            def _run_plan(idx_agent):
+                idx, ag = idx_agent
+                return idx, ag.plan(
+                    trigger, respective_situation_for_agents[idx], respective_requests_for_agents[idx], round_idx, total_rounds=args.rounds
+                )
+            with ThreadPoolExecutor(max_workers=args.parallel_agents) as pool:
+                planned = list(pool.map(_run_plan, enumerate(all_agents)))
+            planned.sort(key=lambda x: x[0])
+            results = [res for _, res in planned]
+        else:
+            results = [
+                agent.plan(trigger, respective_situation_for_agents[agent_index], respective_requests_for_agents[agent_index], round_idx, total_rounds=args.rounds)
+                for agent_index, agent in enumerate(all_agents)
+            ]
+
+        for source_country, agent_messages, thought_process in results:
             print_country(args.scenario, source_country, logger)
             if args.present_thought_process:
                 slow_type(args.scenario, args.type_speed, thought_process)

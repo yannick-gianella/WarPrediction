@@ -330,10 +330,6 @@
 
       <div class="p-5 flex-1 overflow-y-auto space-y-3">
         <div>
-          <label class="block font-mono text-[11px] text-slate-400 uppercase mb-1">Evento Scatenante (Trigger)</label>
-          <input id="input-trigger" type="text" value="Country G invaded Country P and demanded territorial concessions in Europe" class="w-full px-3 py-2 rounded-xl bg-bunker border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-mono" />
-        </div>
-        <div>
           <label class="block font-mono text-[11px] text-slate-400 uppercase mb-1">Output del Terminale (Day 1 ... Day N)</label>
           <textarea id="input-raw-log" rows="12" placeholder="Incolla qui l'output grezzo di WarPrediction...&#10;Esempio:&#10;~~~~~~~Day 1~~~~~~~&#10;Germany&#10;To Britain: Germany has chosen to Request Non-Intervention Treaty to Britain&#10;..." class="w-full px-3 py-2.5 rounded-xl bg-bunker border border-slate-700 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500 resize-y"></textarea>
         </div>
@@ -1075,6 +1071,31 @@ Country D's army is mobilized. Country K's army is mobilized.`
         if (t.includes('non-intervention')) return 'treaty';
         if (t.includes('alliance') || (t.includes('accept') && !t.includes('non-intervention'))) return 'alliance';
         return 'diplomacy';
+      }
+
+      function switchScenario(key, loadDemo = true) {
+        const preset = SCENARIO_PRESETS[key];
+        if (!preset) return;
+        currentScenarioKey = key;
+        NATIONS = preset.nations;
+        NATION_ORDER = Object.keys(NATIONS);
+        WWII_POWER_STATS = preset.powerStats;
+        ACTIVE_SHORT_NAMES = preset.shortNames;
+        const sel = document.getElementById('scenario-select');
+        if (sel) sel.value = key;
+        if (tableMapMat) {
+          tableMapMat.map = createVintageMapTexture();
+          tableMapMat.needsUpdate = true;
+        }
+        buildGeneralsAndMarkers();
+        if (loadDemo) {
+          state.days = preset.demoLog ? parseWarPredictionLog(preset.demoLog) : JSON.parse(JSON.stringify(DEMO_DAYS));
+          state.trigger = preset.trigger;
+          document.getElementById('trigger-text').textContent = state.trigger;
+          document.getElementById('data-source-badge').textContent = preset.badge;
+          selectDay(0);
+          showToast(`Scenario: ${preset.label}`);
+        }
       }
 
       function parseWarPredictionLog(rawText) {
@@ -2228,7 +2249,7 @@ Country D's army is mobilized. Country K's army is mobilized.`
         });
         const allianceColorMap = {};
         const visited = new Set();
-        let blocIdx = 0;
+        const foundBlocs = [];
         for (const c of NATION_ORDER) {
           if (visited.has(c) || adj[c].length === 0) continue;
           const comp = [];
@@ -2245,11 +2266,19 @@ Country D's army is mobilized. Country K's army is mobilized.`
             }
           }
           if (comp.length >= 2) {
-            const colHex = ALLIANCE_BLOC_COLORS[blocIdx % ALLIANCE_BLOC_COLORS.length];
-            comp.forEach(m => { allianceColorMap[m] = colHex; });
-            blocIdx++;
+            const ew = (typeof ERA_WEIGHTS_MAP !== 'undefined' && ERA_WEIGHTS_MAP[currentScenarioKey]) || { army: 1.5, naval: 3.0, pop: 0.05, tech: 2.5, ind: 3.5 };
+            const tot = comp.reduce((s, m) => {
+              const st = WWII_POWER_STATS[m] || { army: 1, naval: 0.1, pop: 20, tech: 5, ind: 5 };
+              return s + st.army * ew.army + st.naval * ew.naval + st.pop * ew.pop + st.tech * ew.tech + st.ind * ew.ind;
+            }, 0);
+            foundBlocs.push({ members: comp, total: tot });
           }
         }
+        foundBlocs.sort((a, b) => b.total - a.total);
+        foundBlocs.slice(0, 2).forEach((b, idx) => {
+          const colHex = idx === 0 ? 0x10b981 : 0x38bdf8;
+          b.members.forEach(m => { allianceColorMap[m] = colHex; });
+        });
 
         // Update Generals & Capital Mobilization Effects
         const troopMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.35 });
@@ -2274,14 +2303,8 @@ Country D's army is mobilized. Country K's army is mobilized.`
           const gLabel = generalLabels[code].el;
           gLabel.classList.toggle('is-active', Boolean(actType));
 
-          if (actType) {
-            const hex = (CATEGORY_META[actType] || CATEGORY_META.diplomacy).hex;
-            gen.baseRing.material.color.setHex(hex);
-            gen.baseRing.material.opacity = 0.85;
-          } else {
-            gen.baseRing.material.color.setHex(0xc89b3c);
-            gen.baseRing.material.opacity = 0.25;
-          }
+          gen.baseRing.material.color.setHex(allianceColorMap[code] !== undefined ? sharedColor : 0x94a3b8);
+          gen.baseRing.material.opacity = allianceColorMap[code] !== undefined ? 0.85 : 0.45;
 
           capitalLabels[code].el.classList.toggle('is-mobilized', isMob);
           capitalLabels[code].el.classList.toggle('is-war', isWar);
@@ -2816,31 +2839,6 @@ Country D's army is mobilized. Country K's army is mobilized.`
         document.getElementById('btn-close-modal').addEventListener('click', closeModal);
         document.getElementById('btn-cancel-modal').addEventListener('click', closeModal);
 
-        function switchScenario(key, loadDemo = true) {
-          const preset = SCENARIO_PRESETS[key];
-          if (!preset) return;
-          currentScenarioKey = key;
-          NATIONS = preset.nations;
-          NATION_ORDER = Object.keys(NATIONS);
-          WWII_POWER_STATS = preset.powerStats;
-          ACTIVE_SHORT_NAMES = preset.shortNames;
-          const sel = document.getElementById('scenario-select');
-          if (sel) sel.value = key;
-          if (tableMapMat) {
-            tableMapMat.map = createVintageMapTexture();
-            tableMapMat.needsUpdate = true;
-          }
-          buildGeneralsAndMarkers();
-          if (loadDemo) {
-            state.days = preset.demoLog ? parseWarPredictionLog(preset.demoLog) : JSON.parse(JSON.stringify(DEMO_DAYS));
-            state.trigger = preset.trigger;
-            document.getElementById('trigger-text').textContent = state.trigger;
-            document.getElementById('data-source-badge').textContent = preset.badge;
-            selectDay(0);
-            showToast(`Scenario: ${preset.label}`);
-          }
-        }
-
         document.getElementById('btn-load-demo').addEventListener('click', () => {
           switchScenario(currentScenarioKey, true);
           closeModal();
@@ -2866,7 +2864,6 @@ Country D's army is mobilized. Country K's army is mobilized.`
         document.getElementById('btn-parse-log').addEventListener('click', () => {
           try {
             const raw = document.getElementById('input-raw-log').value.trim();
-            const trig = document.getElementById('input-trigger').value.trim();
             if (!raw) {
               showToast('Incolla prima i log del terminale di WarPrediction', 'bg-amber-400');
               return;
@@ -2876,8 +2873,9 @@ Country D's army is mobilized. Country K's army is mobilized.`
               showToast('Nessun turno valido trovato nel log incollato', 'bg-red-400');
               return;
             }
+            const trigMatch = raw.match(/^Trigger:\s*(.+)$/im);
             state.days = parsed;
-            state.trigger = trig || DEMO_TRIGGER;
+            state.trigger = trigMatch ? trigMatch[1].trim() : ((SCENARIO_PRESETS[currentScenarioKey] && SCENARIO_PRESETS[currentScenarioKey].trigger) || DEMO_TRIGGER);
             document.getElementById('trigger-text').textContent = state.trigger;
             document.getElementById('data-source-badge').textContent = `LOG ${parsed.length}G`;
             if (state.isPlaying) togglePlay();
