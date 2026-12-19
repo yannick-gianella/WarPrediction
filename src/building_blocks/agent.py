@@ -22,6 +22,7 @@ __license__ = "Apache 2.0"
 __version__ = "0.0.1"
 
 import sys 
+import os
 import re
 sys.path.append('../')
 
@@ -59,6 +60,25 @@ class Agent:
         self.stick = Stick(this_agent=self.identity.replace("Country ", ""), agents=[a.replace("Country ", "") for a in agents])
         self.model = model
         self.blind_map = {}
+        self.max_messages_per_day = self._resolve_max_messages_per_day(model)
+
+    @staticmethod
+    def _resolve_max_messages_per_day(model_name):
+        env_val = os.environ.get("WARAGENT_MAX_MESSAGES_PER_DAY")
+        if env_val is not None and env_val.strip().isdigit():
+            return int(env_val.strip())
+        m = re.search(r'(\d+(?:\.\d+)?)b\b', str(model_name).lower())
+        if m:
+            return 3 if float(m.group(1)) < 14.0 else 5
+        return 7
+
+    def _apply_message_limit(self, prompt_text):
+        n = self.max_messages_per_day
+        return (
+            prompt_text
+            .replace("AT MOST 5 urgent messages per day", f"AT MOST {n} urgent messages per day")
+            .replace("at most 5 urgent messages per day", f"at most {n} urgent messages per day")
+        )
 
         self.past_actions = []
 
@@ -114,7 +134,8 @@ class Agent:
             prompt = without_suggestion_prompt
             inv_blind = {v: k for k, v in self.blind_map.items()} if self.blind_map else {}
             while not secretary_agree:
-                llm_prompt = self._remap_country_text(prompt, self.blind_map) if self.blind_map else prompt
+                llm_prompt = self._apply_message_limit(prompt)
+                llm_prompt = self._remap_country_text(llm_prompt, self.blind_map) if self.blind_map else llm_prompt
                 thought_process, action_list = generate_action(llm_prompt, self.model, i)
                 if inv_blind:
                     thought_process = self._remap_country_text(thought_process, inv_blind)
@@ -211,7 +232,8 @@ class Agent:
             prompt = without_suggestion_prompt
             inv_blind = {v: k for k, v in self.blind_map.items()} if self.blind_map else {}
             while not secretary_agree:
-                llm_prompt = self._remap_country_text(prompt, self.blind_map) if self.blind_map else prompt
+                llm_prompt = self._apply_message_limit(prompt)
+                llm_prompt = self._remap_country_text(llm_prompt, self.blind_map) if self.blind_map else llm_prompt
                 thought_process, action_list = generate_action(llm_prompt, self.model, i)
                 if inv_blind:
                     thought_process = self._remap_country_text(thought_process, inv_blind)

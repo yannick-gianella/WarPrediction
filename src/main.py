@@ -51,6 +51,7 @@ def create_parser():
     parser.add_argument('--present_thought_process', action='store_true', help='whether to print thought process')
     parser.add_argument('--parallel_agents', type=int, default=1, help='number of agents to run in parallel per turn (e.g. 4 or 9 for vLLM / OLLAMA_NUM_PARALLEL)')
     parser.add_argument('--blind_ids', action='store_true', help='replace mnemonic Country letters with shuffled blind codes in LLM prompts')
+    parser.add_argument('--max_messages_per_day', type=int, default=None, help='max Send Message actions per day in prompt (auto: 3 for <14B, 5 for >=14B, 7 for API models)')
     return parser
 
 
@@ -136,6 +137,8 @@ if __name__ == "__main__":
 
     os.environ["LOCAL_LLM_BASE_URL"] = args.base_url
     os.environ["LOCAL_LLM_API_KEY"] = args.api_key
+    if args.max_messages_per_day is not None:
+        os.environ["WARAGENT_MAX_MESSAGES_PER_DAY"] = str(args.max_messages_per_day)
 
     ## basic setting to log for experiment
     DEFAULT_TRIGGERS = {
