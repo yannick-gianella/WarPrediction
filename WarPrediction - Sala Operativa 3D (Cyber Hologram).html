@@ -1,0 +1,2144 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WarPrediction - Sala Operativa 3D</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bunker: '#0a0b0e',
+            dossier: '#111318',
+            card: '#171a21',
+            brass: '#c89b3c',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0a0b0e;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+    }
+
+    /* Tactical Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0a0b0e; }
+    ::-webkit-scrollbar-thumb { background: #292d38; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #c89b3c; }
+
+    /* 3D Viewport */
+    #viewport-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #061420 0%, #020509 85%);
+      cursor: grab;
+    }
+    #viewport-container::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(34, 211, 238, 0.025) 0px,
+        rgba(34, 211, 238, 0.025) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+    #viewport-container:active { cursor: grabbing; }
+    #warroom-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Projected 3D Labels (Capitals & Generals) */
+    .map-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -140%);
+      transition: opacity 0.15s ease;
+      z-index: 12;
+      white-space: nowrap;
+    }
+    .map-label-inner {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(12, 14, 18, 0.86);
+      border: 1px solid rgba(200, 155, 60, 0.5);
+      backdrop-filter: blur(4px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      color: #f3e8d2;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+    }
+    .map-label:hover .map-label-inner {
+      border-color: #f59e0b;
+      background: rgba(24, 28, 36, 0.96);
+    }
+    .map-label.is-mobilized .map-label-inner {
+      border-color: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+    }
+    .map-label.is-war .map-label-inner {
+      border-color: #ef4444;
+      background: rgba(69, 10, 10, 0.9);
+      color: #fecaca;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+    }
+
+    .general-tag {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -120%);
+      z-index: 10;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }
+    .general-tag-inner {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(10, 11, 14, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      color: #cbd5e1;
+      letter-spacing: 0.03em;
+    }
+    .general-tag.is-active .general-tag-inner {
+      border-color: #f59e0b;
+      background: rgba(30, 22, 10, 0.9);
+      color: #fde68a;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+    }
+
+    /* Active card highlight */
+    .action-card-active {
+      border-color: #c89b3c !important;
+      background-color: rgba(200, 155, 60, 0.12) !important;
+      box-shadow: 0 0 14px rgba(200, 155, 60, 0.2);
+    }
+
+    /* Pulse indicator */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      75% { transform: scale(1.9); opacity: 0; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+    .pulse-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: inherit;
+      animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col lg:flex-row h-screen w-screen overflow-hidden bg-bunker text-slate-100">
+
+  <!-- ==================== LEFT / CENTER: 3D CABINET WAR ROOM ==================== -->
+  <main class="relative flex-1 h-[54vh] lg:h-full w-full overflow-hidden">
+    <div id="viewport-container">
+      <canvas id="warroom-canvas"></canvas>
+      <!-- Projected 3D Labels -->
+      <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+    </div>
+
+    <!-- TOP-LEFT FLOATING HUD: TITLE + CAMERA PRESETS + IMPORT -->
+    <div class="absolute top-3 left-3 right-3 lg:right-auto z-20 flex flex-col gap-2 max-w-lg pointer-events-none">
+      <div class="pointer-events-auto bg-dossier/90 backdrop-blur-md border border-amber-500/30 rounded-xl p-3 shadow-2xl">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="relative flex h-2.5 w-2.5">
+              <span class="pulse-dot absolute inline-flex h-full w-full rounded-full bg-amber-400"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+            </span>
+            <h1 class="font-mono text-xs sm:text-sm font-bold tracking-wider text-amber-100">
+              WARPREDICTION <span class="text-amber-500">//</span> SALA OPERATIVA 3D
+            </h1>
+          </div>
+          <span id="data-source-badge" class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            DEMO 4G
+          </span>
+        </div>
+
+        <!-- Camera Presets + Import Button -->
+        <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <button id="btn-cam-europe" class="cam-preset-btn px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/50 text-[11px] font-semibold transition cursor-pointer">
+            Focus Europa
+          </button>
+          <button id="btn-cam-overview" class="cam-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer">
+            Panoramica Sala
+          </button>
+          <button id="btn-cam-table" class="cam-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer">
+            Tavolo Tattico
+          </button>
+          <button id="btn-cam-generals" class="cam-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer">
+            Vista Generali
+          </button>
+          <button id="btn-open-import" class="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition shadow-lg shadow-amber-500/20 cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            Importa Log Terminale
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM-LEFT COMPACT LEGEND -->
+    <div class="hidden sm:block absolute bottom-20 left-3 z-20 pointer-events-none">
+      <div class="pointer-events-auto bg-dossier/85 backdrop-blur-md border border-slate-800 rounded-xl px-3 py-2 shadow-xl">
+        <div class="font-mono text-[10px] uppercase tracking-wider text-amber-400/90 mb-1">Legenda Tavolo Tattico</div>
+        <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-300">
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-sky-400 rounded-full"></span>Trattato / Diplomazia</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-emerald-400 rounded-full"></span>Alleanza / Pace</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-amber-400 rounded-full"></span>Ultimatum / Mobilitazione</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-red-500 rounded-full"></span>Guerra / Attacco</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM-CENTER TIMELINE CONTROLS -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[94%] sm:w-auto max-w-2xl">
+      <div class="bg-dossier/92 backdrop-blur-md border border-amber-500/30 rounded-2xl px-3 py-2 shadow-2xl flex items-center gap-2">
+        <button id="btn-prev-day" class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-40 cursor-pointer" title="Giorno Precedente">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+
+        <button id="btn-play-pause" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition shadow-lg shadow-amber-500/20 cursor-pointer shrink-0">
+          <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          <span id="play-label">Play</span>
+        </button>
+
+        <div id="timeline-days" class="flex items-center gap-1.5 overflow-x-auto py-0.5 px-1 max-w-[55vw] sm:max-w-md"></div>
+
+        <button id="btn-next-day" class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-40 cursor-pointer" title="Giorno Successivo">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== RIGHT SIDEBAR: BOLLETTINO DI GUERRA ==================== -->
+  <aside class="w-full lg:w-[34%] lg:min-w-[360px] lg:max-w-[470px] h-[46vh] lg:h-full flex flex-col border-t lg:border-t-0 lg:border-l border-amber-500/20 bg-dossier z-30 shadow-2xl">
+    <!-- Dossier Header -->
+    <div class="px-4 py-3 border-b border-slate-800 bg-bunker/80 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="font-mono text-[10px] uppercase tracking-widest text-amber-400">Dossier Riservato // Cabinet War Room</div>
+          <h2 id="bulletin-title" class="font-mono text-base sm:text-lg font-bold text-amber-50 tracking-tight">
+            BOLLETTINO DI GUERRA — GIORNO 1
+          </h2>
+        </div>
+        <span id="situation-badge" class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider shrink-0">
+          CRISI DIPLOMATICA
+        </span>
+      </div>
+
+      <!-- Trigger Banner -->
+      <div class="mt-2 px-2.5 py-1.5 rounded-lg bg-red-950/35 border border-red-500/30 flex items-start gap-2">
+        <span class="font-mono text-[10px] font-bold text-red-400 uppercase tracking-wider shrink-0 mt-0.5">TRIGGER</span>
+        <p id="trigger-text" class="text-[11px] text-red-100/90 leading-snug">
+          Country G invaded Country P and demanded territorial concessions in Europe
+        </p>
+      </div>
+
+      <!-- Mobilization Compact Bar -->
+      <div class="mt-3">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400">Stato Mobilitazione (clicca per inquadrare)</span>
+          <span id="mob-summary-text" class="font-mono text-[10px] text-amber-400 font-semibold">0 / 9 attivi</span>
+        </div>
+        <div id="mobilization-grid" class="grid grid-cols-3 gap-1.5"></div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between">
+        <span class="font-mono text-[10px] uppercase tracking-wider text-amber-300/90">Azioni del Turno</span>
+        <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+          <input id="toggle-hide-wait" type="checkbox" class="rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/40 cursor-pointer" />
+          <span>Nascondi Wait without Action</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Scrollable Bulletin Body -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-5">
+      <!-- Actions List -->
+      <section>
+        <div id="actions-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- Active Relations (Board) -->
+      <section class="pt-3 border-t border-slate-800/80 pb-4">
+        <h3 class="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300/90 mb-2">
+          Relazioni Attive (Matrice Board)
+        </h3>
+        <div id="relations-list" class="space-y-1.5"></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- ==================== MODAL: IMPORTA LOG TERMINALE ==================== -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-dossier border border-amber-500/40 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-bunker/70">
+        <div>
+          <h3 class="font-mono text-sm font-bold text-amber-100 uppercase tracking-wider">
+            Importa Log Grezzi di WarPrediction
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Incolla l'output di PowerShell (<code class="text-amber-300">main.py</code>). I warning tecnici vengono filtrati automaticamente.
+          </p>
+        </div>
+        <button id="btn-close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 flex-1 overflow-y-auto space-y-3">
+        <div>
+          <label class="block font-mono text-[11px] text-slate-400 uppercase mb-1">Evento Scatenante (Trigger)</label>
+          <input id="input-trigger" type="text" value="Country G invaded Country P and demanded territorial concessions in Europe" class="w-full px-3 py-2 rounded-xl bg-bunker border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-mono" />
+        </div>
+        <div>
+          <label class="block font-mono text-[11px] text-slate-400 uppercase mb-1">Output del Terminale (Day 1 ... Day N)</label>
+          <textarea id="input-raw-log" rows="12" placeholder="Incolla qui l'output grezzo di WarPrediction...&#10;Esempio:&#10;~~~~~~~Day 1~~~~~~~&#10;Germany&#10;To Britain: Germany has chosen to Request Non-Intervention Treaty to Britain&#10;..." class="w-full px-3 py-2.5 rounded-xl bg-bunker border border-slate-700 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500 resize-y"></textarea>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-800 bg-bunker/70 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button id="btn-load-demo" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer">
+            Carica Demo WWII (4 Giorni)
+          </button>
+          <label for="input-log-file" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-medium border border-amber-500/40 transition cursor-pointer">
+            Carica file .log
+          </label>
+          <input id="input-log-file" type="file" accept=".log,.txt" class="hidden" />
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-cancel-modal" class="px-3.5 py-2 rounded-xl bg-transparent hover:bg-slate-800 text-slate-300 text-xs font-medium transition cursor-pointer">
+            Annulla
+          </button>
+          <button id="btn-parse-log" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-amber-500/20 cursor-pointer">
+            Analizza e Anima Sala Operativa
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-dossier/95 border border-amber-500/50 text-xs font-medium text-amber-50 shadow-2xl backdrop-blur-md">
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+    <span id="toast-msg">Operazione completata</span>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. NATIONS METADATA, MAP COORDINATES & GENERAL STANDING POSITIONS
+      // =========================================================================
+      // Table top dimensions: width = 18 (X: -9 to +9), depth = 10 (Z: -5 to +5), height Y = 3.2
+      const TABLE_W = 18;
+      const TABLE_D = 10;
+      const TABLE_Y = 3.2;
+
+      const NATIONS = {
+        G: {
+          code: 'G', name: 'Germania', en: ['Germany', 'Country G'], capital: 'Berlino',
+          lat: 52.52, lon: 13.40,
+          uniform: 0x4b6358, accent: 0xb91c1c, // Feldgrau + crimson tabs
+          generalPos: [-1.8, 0, -6.2], hasPointer: true
+        },
+        J: {
+          code: 'J', name: 'Giappone', en: ['Japan', 'Country J'], capital: 'Tokyo',
+          lat: 35.68, lon: 139.65,
+          uniform: 0x9c9264, accent: 0xb91c1c, // Imperial khaki
+          generalPos: [10.3, 0, 1.5], hasPointer: false
+        },
+        I: {
+          code: 'I', name: 'Italia', en: ['Italy', 'Country I'], capital: 'Roma',
+          lat: 41.90, lon: 12.50,
+          uniform: 0x5c7566, accent: 0xd4af37, // Grigio-verde + gold
+          generalPos: [1.6, 0, 6.2], hasPointer: false
+        },
+        H: {
+          code: 'H', name: 'Ungheria', en: ['Hungary', 'Country H'], capital: 'Budapest',
+          lat: 47.50, lon: 19.04,
+          uniform: 0x6b6048, accent: 0xd4af37, // Brown-khaki + gold
+          generalPos: [5.4, 0, 6.2], hasPointer: false
+        },
+        A: {
+          code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Washington',
+          lat: 38.90, lon: -77.04,
+          uniform: 0x3f472c, accent: 0xd4af37, // Olive drab + gold
+          generalPos: [-10.3, 0, 0.0], hasPointer: true
+        },
+        R: {
+          code: 'R', name: 'Russia (URSS)', en: ['Russia', 'Soviet Union', 'USSR', 'Country R'], capital: 'Mosca',
+          lat: 55.75, lon: 37.62,
+          uniform: 0x434d28, accent: 0xdc2626, // Red Army olive + red
+          generalPos: [5.4, 0, -6.2], hasPointer: true
+        },
+        B: {
+          code: 'B', name: 'Gran Bretagna', en: ['Britain', 'Great Britain', 'United Kingdom', 'UK', 'Country B'], capital: 'Londra',
+          lat: 51.51, lon: -0.13,
+          uniform: 0x7c6946, accent: 0xb91c1c, // British khaki + crimson
+          generalPos: [-5.6, 0, -6.2], hasPointer: true
+        },
+        C: {
+          code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Chongqing',
+          lat: 29.56, lon: 106.55,
+          uniform: 0x4f6d92, accent: 0xe2e8f0, // Nationalist slate-blue
+          generalPos: [10.3, 0, -2.0], hasPointer: false,
+        },
+        F: {
+          code: 'F', name: 'Francia', en: ['France', 'Country F'], capital: 'Parigi',
+          lat: 48.86, lon: 2.35,
+          uniform: 0x4d73a8, accent: 0xb91c1c, // Horizon blue + red tabs
+          generalPos: [-2.2, 0, 6.2], hasPointer: true,
+        },
+      };
+
+      const NATION_ORDER = Object.keys(NATIONS);
+
+      // Convert Lat/Lon to Normalized Map UV (0..1, 0..1) using a 3-Theater Europe-Centric Projection:
+      // - Left Theater (Atlantic / USA):   u in [0.02, 0.19]
+      // - Center Theater (Expanded Europe): u in [0.21, 0.79] (~58% of table width!)
+      // - Right Theater (Pacific / Asia):   u in [0.81, 0.98]
+      function projectLatLonToUV(lat, lon) {
+        let u, v;
+        if (lon < -25) {
+          // Atlantic / US East Coast inset (lon: -98..-60, lat: 24..50)
+          const nu = (lon - (-98)) / ((-60) - (-98));
+          const nv = 1 - (lat - 24) / (50 - 24);
+          u = 0.025 + Math.max(0, Math.min(1, nu)) * 0.155;
+          v = 0.16 + Math.max(0, Math.min(1, nv)) * 0.68;
+        } else if (lon > 75) {
+          // Pacific / East Asia inset (lon: 95..148, lat: 18..48)
+          const nu = (lon - 95) / (148 - 95);
+          const nv = 1 - (lat - 18) / (48 - 18);
+          u = 0.82 + Math.max(0, Math.min(1, nu)) * 0.155;
+          v = 0.16 + Math.max(0, Math.min(1, nv)) * 0.68;
+        } else {
+          // Expanded European Theater (lon: -11..43, lat: 34..62)
+          const nu = (lon - (-11)) / (43 - (-11));
+          const nv = 1 - (lat - 34) / (62 - 34);
+          u = 0.215 + nu * 0.57;
+          v = 0.08 + nv * 0.84;
+        }
+        return { u, v };
+      }
+
+      // Convert Lat/Lon to Table Surface 3D Coordinates aligned 1:1 with the Europe-Centric Map Texture
+      function latLonToTablePos(lat, lon, yOffset = 0.04) {
+        const { u, v } = projectLatLonToUV(lat, lon);
+        const x = (u - 0.5) * TABLE_W;
+        const z = (v - 0.5) * TABLE_D;
+        return new THREE.Vector3(x, TABLE_Y + yOffset, z);
+      }
+
+      // =========================================================================
+      // 2. PRE-LOADED 4-DAY WWII DEMO SIMULATION
+      // =========================================================================
+      const DEMO_TRIGGER = 'Country G invaded Country P and demanded territorial concessions in Europe';
+      const DEMO_DAYS = [
+        {
+          day: 1,
+          actions: [
+            { source: 'G', target: 'B', type: 'diplomacy', text: 'Request Non-Intervention Treaty to Britain' },
+            { source: 'G', target: 'A', type: 'diplomacy', text: 'Request Non-Intervention Treaty to United States' },
+            { source: 'G', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'B', target: 'F', type: 'alliance', text: 'Request Military Alliance to France' },
+            { source: 'F', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'R', target: 'C', type: 'diplomacy', text: 'Request Non-Intervention Treaty to China' },
+            { source: 'I', target: null, type: 'wait', text: 'Wait without Action' },
+            { source: 'J', target: null, type: 'wait', text: 'Wait without Action' },
+            { source: 'H', target: null, type: 'wait', text: 'Wait without Action' },
+            { source: 'A', target: null, type: 'wait', text: 'Wait without Action' },
+            { source: 'C', target: null, type: 'wait', text: 'Wait without Action' },
+          ],
+          mobilized: ['G', 'F'],
+          relations: []
+        },
+        {
+          day: 2,
+          actions: [
+            { source: 'B', target: 'G', type: 'pressure', text: 'Reject Non-Intervention Treaty from Germany' },
+            { source: 'B', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'F', target: 'B', type: 'alliance', text: 'Accept Military Alliance from Britain' },
+            { source: 'A', target: 'G', type: 'pressure', text: 'Reject Non-Intervention Treaty from Germany' },
+            { source: 'G', target: 'I', type: 'alliance', text: 'Request Military Alliance to Italy' },
+            { source: 'G', target: 'H', type: 'alliance', text: 'Request Military Alliance to Hungary' },
+            { source: 'R', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'C', target: 'R', type: 'diplomacy', text: 'Accept Non-Intervention Treaty from Russia' },
+            { source: 'I', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'J', target: 'C', type: 'pressure', text: 'Send Ultimatum to China' },
+            { source: 'H', target: null, type: 'wait', text: 'Wait without Action' },
+          ],
+          mobilized: ['G', 'F', 'B', 'R', 'I'],
+          relations: [
+            { a: 'B', b: 'F', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'R', b: 'C', type: 'treaty', label: 'Patto di Non-Intervento' }
+          ]
+        },
+        {
+          day: 3,
+          actions: [
+            { source: 'I', target: 'G', type: 'alliance', text: 'Accept Military Alliance from Germany' },
+            { source: 'H', target: 'G', type: 'alliance', text: 'Accept Military Alliance from Germany' },
+            { source: 'H', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'B', target: 'G', type: 'war', text: 'Declare War to Germany' },
+            { source: 'F', target: 'G', type: 'war', text: 'Declare War to Germany' },
+            { source: 'A', target: 'B', type: 'diplomacy', text: 'Send Economic & Strategic Support to Britain' },
+            { source: 'J', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'C', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'R', target: 'G', type: 'diplomacy', text: 'Request Non-Intervention Treaty to Germany' },
+          ],
+          mobilized: ['G', 'F', 'B', 'R', 'I', 'H', 'J', 'C'],
+          relations: [
+            { a: 'B', b: 'F', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'G', b: 'I', type: 'alliance', label: 'Asse Militare' },
+            { a: 'G', b: 'H', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'R', b: 'C', type: 'treaty', label: 'Patto di Non-Intervento' },
+            { a: 'B', b: 'G', type: 'war', label: 'Guerra Dichiarata' },
+            { a: 'F', b: 'G', type: 'war', label: 'Guerra Dichiarata' }
+          ]
+        },
+        {
+          day: 4,
+          actions: [
+            { source: 'G', target: 'F', type: 'war', text: 'Launch Offensive against France' },
+            { source: 'I', target: 'F', type: 'war', text: 'Declare War to France' },
+            { source: 'J', target: 'C', type: 'war', text: 'Declare War to China' },
+            { source: 'A', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'A', target: 'J', type: 'pressure', text: 'Impose Strategic Embargo on Japan' },
+            { source: 'G', target: 'R', type: 'diplomacy', text: 'Accept Non-Intervention Treaty from Russia' },
+            { source: 'B', target: 'A', type: 'alliance', text: 'Request Military Alliance to United States' },
+            { source: 'H', target: 'G', type: 'diplomacy', text: 'Coordinate Border Defense with Germany' },
+            { source: 'C', target: 'A', type: 'alliance', text: 'Request Military Aid from United States' },
+          ],
+          mobilized: ['G', 'F', 'B', 'R', 'I', 'H', 'J', 'C', 'A'],
+          relations: [
+            { a: 'B', b: 'F', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'G', b: 'I', type: 'alliance', label: 'Asse Militare' },
+            { a: 'G', b: 'H', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'R', b: 'C', type: 'treaty', label: 'Patto di Non-Intervento' },
+            { a: 'G', b: 'R', type: 'treaty', label: 'Patto di Non-Intervento' },
+            { a: 'B', b: 'G', type: 'war', label: 'Guerra Dichiarata' },
+            { a: 'F', b: 'G', type: 'war', label: 'Guerra Dichiarata' },
+            { a: 'I', b: 'F', type: 'war', label: 'Guerra Dichiarata' },
+            { a: 'J', b: 'C', type: 'war', label: 'Guerra Dichiarata' }
+          ]
+        }
+      ];
+
+      // =========================================================================
+      // 3. APPLICATION STATE
+      // =========================================================================
+      const state = {
+        days: JSON.parse(JSON.stringify(DEMO_DAYS)),
+        trigger: DEMO_TRIGGER,
+        currentDayIdx: 0,
+        isPlaying: false,
+        playInterval: null,
+        hideWait: false,
+        selectedActionIdx: null
+      };
+
+      const CATEGORY_META = {
+        war:          { label: 'Guerra',        hex: 0xef4444, color: 0xef4444, badge: 'bg-red-500/20 text-red-300 border-red-500/40' },
+        alliance:     { label: 'Alleanza',      hex: 0x10b981, color: 0x10b981, badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
+        treaty:       { label: 'Trattato',      hex: 0x38bdf8, color: 0x38bdf8, badge: 'bg-sky-500/20 text-sky-300 border-sky-500/40' },
+        diplomacy:    { label: 'Diplomazia',    hex: 0x38bdf8, color: 0x38bdf8, badge: 'bg-sky-500/15 text-sky-200 border-sky-500/30' },
+        mobilization: { label: 'Mobilitazione', hex: 0xf59e0b, color: 0xf59e0b, badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+        pressure:     { label: 'Pressione',     hex: 0xf59e0b, color: 0xf59e0b, badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+        wait:         { label: 'Attesa',        hex: 0x64748b, color: 0x64748b, badge: 'bg-slate-700/40 text-slate-400 border-slate-600/40' },
+      };
+
+      const ALLIANCE_BLOC_COLORS = [0x10b981, 0x38bdf8, 0xf59e0b, 0xa855f7, 0xec4899];
+
+      let scene, camera, renderer, controls;
+      let arcsGroup, ringsGroup, pawnsGroup;
+      let camTween = null;
+      let generals = {}, capitalLabels = {}, generalLabels = {}, capitalStems = {};
+      let activeArcObjects = [], animatedPulses = [], animatedRings = [];
+
+      // =========================================================================
+      // 4. WARPREDICTION POWERSHELL LOG PARSER
+      // =========================================================================
+      function resolveNationCode(str) {
+        if (!str) return null;
+        const clean = str.trim();
+        if (NATIONS[clean]) return clean;
+        const upper = clean.toUpperCase();
+        if (NATIONS[upper]) return upper;
+        const lower = clean.toLowerCase();
+        for (const code of NATION_ORDER) {
+          const n = NATIONS[code];
+          if (n.name.toLowerCase() === lower) return code;
+          for (const alias of n.en) {
+            if (alias.toLowerCase() === lower) return code;
+          }
+        }
+        const m = clean.match(/Country\s+([GJIHARBCF])/i);
+        return m ? m[1].toUpperCase() : null;
+      }
+
+      function classifyAction(text) {
+        const t = text.toLowerCase();
+        if (t.includes('wait without action') || t === 'wait') return 'wait';
+        if (t.startsWith('send message')) return 'diplomacy';
+        if (t.startsWith('declare war') || t.startsWith('launch offensive') || t.startsWith('betray') || t.includes('declare war')) return 'war';
+        if (t.includes('mobiliz')) return 'mobilization';
+        if (t.includes('reject') || t.includes('ultimatum') || t.includes('embargo') || t.includes('pressure')) return 'pressure';
+        if (t.includes('non-intervention')) return 'treaty';
+        if (t.includes('alliance') || (t.includes('accept') && !t.includes('non-intervention'))) return 'alliance';
+        return 'diplomacy';
+      }
+
+      function parseWarPredictionLog(rawText) {
+        const lines = rawText.split(/\r?\n/);
+        const parsedDays = [];
+        let currentDay = null;
+        let seenRelations = new Set();
+
+        const ignorePatterns = [
+          /^\[Parser warning\]/i,
+          /^Use Local LLM/i,
+          /^Generated result cannot be parsed/i,
+          /^Maximum retries reached/i,
+          /^Secretary has checked/i,
+          /^Input format problem/i,
+          /^=+$/,
+          /^-+$/
+        ];
+
+        for (let rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) continue;
+
+          const dayMatch = line.match(/~*\s*Day\s+(\d+)\s*~*/i);
+          if (dayMatch) {
+            currentDay = { day: parseInt(dayMatch[1], 10), actions: [], mobilized: [], relations: [] };
+            seenRelations = new Set();
+            parsedDays.push(currentDay);
+            continue;
+          }
+
+          if (!currentDay) {
+            if (line.includes('has chosen to') || line.includes('army is mobilized')) {
+              currentDay = { day: 1, actions: [], mobilized: [], relations: [] };
+              seenRelations = new Set();
+              parsedDays.push(currentDay);
+            } else {
+              continue;
+            }
+          }
+
+          if (ignorePatterns.some(rx => rx.test(line))) continue;
+
+          const dirMatch = line.match(/^To\s+([^:]+):\s*(.+?)\s+has chosen to\s+(.+)$/i);
+          if (dirMatch) {
+            const target = resolveNationCode(dirMatch[1]);
+            const source = resolveNationCode(dirMatch[2]);
+            const actionText = dirMatch[3].trim();
+            if (source) {
+              currentDay.actions.push({ source, target, type: classifyAction(actionText), text: actionText });
+            }
+            continue;
+          }
+
+          const soloMatch = line.match(/^([A-Za-z\s]+?)\s+has chosen to\s+(.+)$/i);
+          if (soloMatch) {
+            const source = resolveNationCode(soloMatch[1]);
+            const actionText = soloMatch[2].trim();
+            if (source) {
+              const type = classifyAction(actionText);
+              currentDay.actions.push({ source, target: null, type, text: actionText });
+              if (type === 'mobilization' && !currentDay.mobilized.includes(source)) {
+                currentDay.mobilized.push(source);
+              }
+            }
+            continue;
+          }
+
+          if (line.includes('army is mobilized')) {
+            const mobMatches = line.matchAll(/Country\s+([GJIHARBCF])'s\s+army is mobilized/gi);
+            for (const m of mobMatches) {
+              const c = m[1].toUpperCase();
+              if (!currentDay.mobilized.includes(c)) currentDay.mobilized.push(c);
+            }
+            continue;
+          }
+
+          const boardTokens = line.match(/\b([GJIHARBCF])(\*&\*|\*~\*|\*o\*|\*x\*|&|~|x|×|-x-|-W-|-A-|-T-)([GJIHARBCF])\b/gi);
+          if (boardTokens) {
+            for (const tok of boardTokens) {
+              const m = tok.match(/^([GJIHARBCF])(\*&\*|\*~\*|\*o\*|\*x\*|&|~|x|×|-x-|-W-|-A-|-T-)([GJIHARBCF])$/i);
+              if (!m) continue;
+              const a = m[1].toUpperCase(), sym = m[2].replace(/\*/g, '').toUpperCase(), b = m[3].toUpperCase();
+              const pairKey = [a, b].sort().join('-') + ':' + sym;
+              if (seenRelations.has(pairKey)) continue;
+              seenRelations.add(pairKey);
+              if (sym === '&' || sym === '-A-') currentDay.relations.push({ a, b, type: 'alliance', label: 'Alleanza Militare' });
+              else if (sym === '~' || sym === 'O' || sym === '-T-') currentDay.relations.push({ a, b, type: 'treaty', label: 'Patto di Non-Intervento' });
+              else currentDay.relations.push({ a, b, type: 'war', label: 'Guerra Dichiarata' });
+            }
+          }
+        }
+        return parsedDays;
+      }
+
+      // Procedural High-Resolution Vintage WWII Europe-Centric Tactical Map Texture (2048x1280)
+      function createVintageMapTexture() {
+        const W = 2048, H = 1280;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        // DEFCON / Cyber-Radar Dark Glass Map Texture
+        const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, 120, W * 0.5, H * 0.5, W * 0.62);
+        grad.addColorStop(0, '#071a26');
+        grad.addColorStop(0.7, '#040e16');
+        grad.addColorStop(1, '#02060b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Glowing Radar Grid Lines
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.16)';
+        ctx.lineWidth = 1.2;
+        for (let x = 0; x <= W; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y <= H; y += 64) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+        // Radar Concentric Range Rings
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.18)';
+        [180, 340, 500, 660].forEach(r => {
+          ctx.beginPath(); ctx.arc(W * 0.5, H * 0.5, r, 0, Math.PI * 2); ctx.stroke();
+        });
+
+        const toXY = (lon, lat) => {
+          const { u, v } = projectLatLonToUV(lon, lat);
+          return [u * W, v * H];
+        };
+
+        function drawLand(coords, fill = 'rgba(14, 52, 68, 0.45)', stroke = '#22d3ee', lineWidth = 2.2) {
+          ctx.beginPath();
+          coords.forEach(([lon, lat], i) => {
+            const [x, y] = toXY(lon, lat);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+        }
+
+        // ==================== CENTER: EXPANDED EUROPEAN THEATER ====================
+        // Clip European drawing to the central panel [0.20*W .. 0.80*W]
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(W * 0.20, 22, W * 0.60, H - 44);
+        ctx.clip();
+
+        // Mainland Europe + Western Russia (detailed coastline)
+        drawLand([
+          [-9.2, 37.0], [-9.4, 42.9], [-1.8, 43.4], [-4.6, 48.4], [-1.6, 49.6],
+          [2.0, 51.0], [4.8, 52.8], [8.5, 53.9], [8.6, 55.6], [10.4, 57.7],
+          [11.0, 54.4], [14.2, 53.9], [18.6, 54.6], [21.0, 56.0], [24.2, 57.0],
+          [24.8, 59.5], [29.8, 60.0], [28.0, 61.5], [38.0, 64.0], [45.0, 63.0],
+          [45.0, 44.0], [39.0, 44.5], [36.5, 45.2], [33.5, 44.5], [30.7, 46.4],
+          [28.5, 41.2], [26.2, 40.5], [23.8, 37.8], [22.4, 36.5], [19.8, 39.8],
+          [19.2, 42.2], [13.8, 45.6], [12.3, 45.3], [14.0, 42.5], [16.8, 41.1],
+          [18.4, 40.1], [16.5, 38.8], [15.7, 38.0], [13.5, 41.2], [10.3, 43.8],
+          [8.9, 44.4], [7.5, 43.7], [5.3, 43.3], [3.2, 42.4], [0.0, 38.8],
+          [-2.0, 36.7], [-5.6, 36.0], [-7.5, 37.1]
+        ], '#4b4334', '#d4a84f', 2.6);
+
+        // Scandinavia (Norway, Sweden, Finland)
+        drawLand([
+          [5.0, 59.0], [5.2, 62.0], [10.5, 64.0], [18.0, 63.0], [21.5, 63.0],
+          [23.0, 60.2], [18.5, 59.3], [16.0, 56.2], [13.0, 55.4], [11.2, 58.8], [8.0, 58.0]
+        ], '#433d31', '#c89b3c', 2.2);
+
+        // Great Britain (detailed)
+        drawLand([
+          [-5.6, 50.1], [-3.0, 50.6], [1.4, 51.1], [1.7, 52.6], [0.2, 53.5],
+          [-1.5, 55.2], [-2.1, 57.6], [-5.2, 58.5], [-5.8, 56.8], [-4.8, 55.0],
+          [-3.2, 53.3], [-4.9, 51.7], [-3.6, 51.2]
+        ], '#524938', '#d4a84f', 2.5);
+
+        // Ireland
+        drawLand([
+          [-10.2, 51.6], [-6.3, 52.2], [-6.1, 53.4], [-5.6, 55.2], [-8.5, 55.0], [-9.9, 53.5]
+        ], '#494234', '#c89b3c', 2.0);
+
+        // Sicily, Sardinia & Corsica
+        drawLand([[12.5, 37.8], [15.6, 38.2], [15.1, 36.7], [13.5, 37.2]], '#4b4334', '#c89b3c', 2.0);
+        drawLand([[8.3, 39.0], [9.7, 39.2], [9.6, 41.1], [8.2, 40.9]], '#4b4334', '#c89b3c', 1.8);
+        drawLand([[8.7, 41.4], [9.5, 41.7], [9.4, 42.9], [8.6, 42.4]], '#4b4334', '#c89b3c', 1.8);
+
+        // North Africa & Anatolia (southern frame of Mediterranean)
+        drawLand([[-9.5, 34.0], [11.0, 34.0], [10.6, 37.1], [3.0, 36.8], [-5.5, 35.8]], '#3c362a', '#a68238', 1.8);
+        drawLand([[26.2, 39.8], [36.0, 41.8], [43.0, 41.0], [43.0, 35.0], [27.0, 36.5]], '#3e382c', '#a68238', 1.8);
+
+        // Subtle stylized national border lines inside Europe
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.32)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 5]);
+        const borders = [
+          [[2.0, 51.0], [6.0, 49.5], [7.6, 47.6], [6.6, 45.8], [7.5, 43.7]], // France-Germany/Italy
+          [[14.2, 53.9], [14.8, 51.0], [17.0, 49.5], [13.8, 46.5]],          // Germany-Poland/Austria
+          [[16.2, 48.0], [19.0, 48.2], [22.8, 48.0], [21.0, 46.0], [16.4, 46.5]], // Hungary outline
+          [[24.0, 56.5], [27.0, 53.0], [29.0, 48.5], [30.7, 46.4]]           // USSR Western border
+        ];
+        borders.forEach(line => {
+          ctx.beginPath();
+          line.forEach(([lon, lat], idx) => {
+            const [x, y] = toXY(lon, lat);
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // ==================== LEFT INSET: ATLANTIC / USA ====================
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(24, 24, W * 0.17, H - 48);
+        ctx.clip();
+        drawLand([
+          [-98, 49], [-83, 47], [-74, 45], [-67, 45], [-70, 42], [-74, 40.5],
+          [-75.5, 38], [-76, 35], [-81, 31], [-80.2, 25.5], [-82.5, 27.5],
+          [-88, 30.2], [-96, 27.5], [-98, 25]
+        ], '#3d4238', '#c89b3c', 2.4);
+        ctx.restore();
+
+        // ==================== RIGHT INSET: PACIFIC / CHINA & JAPAN ====================
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(W * 0.805, 24, W * 0.175, H - 48);
+        ctx.clip();
+        // China / East Asia mainland
+        drawLand([
+          [95, 48], [122, 48], [132, 43], [129, 35], [126, 37], [122, 40],
+          [119, 38], [122, 31], [120, 26], [114, 22], [108, 21], [104, 18], [95, 18]
+        ], '#433d30', '#c89b3c', 2.4);
+        // Japan archipelago
+        drawLand([
+          [130, 31.5], [135, 33.8], [140.5, 35.8], [141.5, 40.5], [145, 43.5],
+          [141, 44.8], [139, 39.5], [136, 36.2], [131, 34.0]
+        ], '#524635', '#d4a84f', 2.4);
+        ctx.restore();
+
+        // ==================== THEATER SEPARATORS & MILITARY TYPOGRAPHY ====================
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([14, 10]);
+        [W * 0.198, W * 0.802].forEach(sx => {
+          ctx.beginPath(); ctx.moveTo(sx, 22); ctx.lineTo(sx, H - 22); ctx.stroke();
+        });
+        ctx.setLineDash([]);
+
+        // Theater Header Banners
+        ctx.fillStyle = 'rgba(243, 232, 210, 0.78)';
+        ctx.font = 'bold 20px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('TEATRO ATLANTICO', W * 0.105, 58);
+        ctx.fillText('TEATRO EUROPEO  //  SCALA ESPANSA', W * 0.50, 58);
+        ctx.fillText('TEATRO PACIFICO', W * 0.895, 58);
+
+        ctx.fillStyle = 'rgba(200, 155, 60, 0.65)';
+        ctx.font = '13px JetBrains Mono, monospace';
+        ctx.fillText('STATI UNITI (USA)', W * 0.105, 80);
+        ctx.fillText('MAR MEDITERRANEO', W * 0.48, H - 52);
+        ctx.fillText('CINA & GIAPPONE', W * 0.895, 80);
+
+        // Vintage Compass Rose in North Sea / Atlantic margin
+        const [cx, cy] = [W * 0.255, H * 0.83];
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          ctx.rotate(Math.PI / 4);
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, i % 2 === 0 ? -52 : -30); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(243, 232, 210, 0.8)';
+        ctx.font = 'bold 17px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('N', 0, -58);
+        ctx.restore();
+
+        // Outer Brass Frame
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.7)';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(18, 18, W - 36, H - 36);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      const HOLO_COLORS = {
+        F: 0x38bdf8, C: 0x38bdf8, A: 0x22d3ee,
+        B: 0xf59e0b, J: 0xfbbf24, H: 0x10b981,
+        I: 0x34d399, G: 0x4ade80, R: 0xef4444
+      };
+      let radarSweepMesh = null;
+
+      function applyHologramToGeneral(group, code) {
+        const holoHex = HOLO_COLORS[code] || 0x22d3ee;
+        const holoBodyMat = new THREE.MeshBasicMaterial({
+          color: holoHex,
+          transparent: true,
+          opacity: 0.22,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const holoEdgeMat = new THREE.LineBasicMaterial({
+          color: holoHex,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending
+        });
+        group.traverse(obj => {
+          if (obj.isMesh && obj.geometry && obj.geometry.type !== 'RingGeometry') {
+            if (obj.position && obj.position.y < 0.25 && obj.geometry.type === 'CylinderGeometry') return;
+            if (Array.isArray(obj.material)) return;
+            obj.material = holoBodyMat;
+            const edges = new THREE.EdgesGeometry(obj.geometry, 20);
+            const wire = new THREE.LineSegments(edges, holoEdgeMat);
+            obj.add(wire);
+          }
+        });
+      }
+
+      // Build Retro-Futuristic Cold War Cyber-Tactical Bunker Environment
+      function buildWarRoomEnvironment() {
+        const floorGeo = new THREE.PlaneGeometry(65, 55);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x060a10, roughness: 0.45, metalness: 0.6 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        const grid = new THREE.GridHelper(50, 30, 0x0e7490, 0x092434);
+        grid.position.y = 0.01;
+        scene.add(grid);
+
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 0.7, metalness: 0.4 });
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0x16202c, roughness: 0.4, metalness: 0.75 });
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(52, 16, 1), wallMat);
+        backWall.position.set(0, 8, -16);
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(1, 16, 38), wallMat);
+        leftWall.position.set(-25, 8, 2);
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(1, 16, 38), wallMat);
+        rightWall.position.set(25, 8, 2);
+        scene.add(backWall, leftWall, rightWall);
+
+        // Glowing CRT World Status Screens on Back Wall
+        const holoTex = createVintageMapTexture();
+        const crtMat = new THREE.MeshBasicMaterial({ map: holoTex });
+        const cyanFrame = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+        [-11.5, 0, 11.5].forEach(bx => {
+          const bezel = new THREE.Mesh(new THREE.BoxGeometry(8.2, 4.8, 0.25), metalMat);
+          bezel.position.set(bx, 8.2, -15.35);
+          const screen = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.2, 0.30), crtMat);
+          screen.position.set(bx, 8.2, -15.32);
+          scene.add(bezel, screen);
+        });
+
+        // Server Racks & CRT Consoles along Back Wall
+        [-17, -6, 6, 17].forEach((rx, idx) => {
+          const rack = new THREE.Mesh(new THREE.BoxGeometry(2.2, 7.2, 1.4), metalMat);
+          rack.position.set(rx, 3.6, -14.6);
+          scene.add(rack);
+          for (let l = 0; l < 5; l++) {
+            const led = new THREE.Mesh(
+              new THREE.BoxGeometry(1.4, 0.08, 0.06),
+              new THREE.MeshBasicMaterial({ color: l % 2 === 0 ? 0x22d3ee : (idx === 2 ? 0xef4444 : 0xf59e0b) })
+            );
+            led.position.set(rx, 1.6 + l * 1.1, -13.86);
+            scene.add(led);
+          }
+        });
+
+        // Glowing Radar Sweep Plane on Holographic Table
+        const sweepGeo = new THREE.RingGeometry(0.1, 4.6, 32, 1, 0, Math.PI / 5);
+        const sweepMat = new THREE.MeshBasicMaterial({
+          color: 0x22d3ee,
+          transparent: true,
+          opacity: 0.14,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        radarSweepMesh = new THREE.Mesh(sweepGeo, sweepMat);
+        radarSweepMesh.rotation.x = -Math.PI / 2;
+        radarSweepMesh.position.set(0, TABLE_Y + 0.03, 0);
+        scene.add(radarSweepMesh);
+
+        // Alert Beacon Light
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 12), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        beacon.position.set(20, 10.5, -14.8);
+        scene.add(beacon);
+
+        // Cyber Neon Overhead Lights
+        [-5.2, 0, 5.2].forEach(lx => {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.3), cyanFrame);
+          bar.position.set(lx, 10.5, 0);
+          scene.add(bar);
+          const spot = new THREE.SpotLight(0x38bdf8, 1.15, 28, Math.PI / 3.2, 0.55, 1.1);
+          spot.position.set(lx, 10.2, 0);
+          spot.target.position.set(lx, TABLE_Y, 0);
+          scene.add(spot, spot.target);
+        });
+      }
+
+      // Build Central Mahogany & Brass Tactical Table
+      function buildTacticalTable() {
+        const mahoganyMat = new THREE.MeshStandardMaterial({ color: 0x3b2114, roughness: 0.55, metalness: 0.15 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xc89b3c, roughness: 0.35, metalness: 0.75 });
+
+        // Main Tabletop Slab
+        const top = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 0.8, 0.45, TABLE_D + 0.8), mahoganyMat);
+        top.position.set(0, TABLE_Y - 0.225, 0);
+        top.castShadow = true;
+        top.receiveShadow = true;
+        scene.add(top);
+
+        // Brass Perimeter Trim
+        const trimN = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 0.9, 0.12, 0.12), brassMat);
+        trimN.position.set(0, TABLE_Y - 0.04, -(TABLE_D + 0.8) / 2);
+        const trimS = trimN.clone(); trimS.position.z = (TABLE_D + 0.8) / 2;
+        const trimE = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, TABLE_D + 0.9), brassMat);
+        trimE.position.set((TABLE_W + 0.8) / 2, TABLE_Y - 0.04, 0);
+        const trimW = trimE.clone(); trimW.position.x = -(TABLE_W + 0.8) / 2;
+        scene.add(trimN, trimS, trimE, trimW);
+
+        // Sturdy Table Legs
+        const legGeo = new THREE.BoxGeometry(0.65, TABLE_Y - 0.4, 0.65);
+        [[-7.6, -4.0], [7.6, -4.0], [-7.6, 4.0], [7.6, 4.0]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(legGeo, mahoganyMat);
+          leg.position.set(lx, (TABLE_Y - 0.4) / 2, lz);
+          leg.castShadow = true;
+          scene.add(leg);
+        });
+
+        // Vintage Geopolitical Map Plane on Table
+        const mapGeo = new THREE.PlaneGeometry(TABLE_W, TABLE_D);
+        const mapMat = new THREE.MeshStandardMaterial({
+          map: createVintageMapTexture(),
+          roughness: 0.72,
+          metalness: 0.08
+        });
+        const mapMesh = new THREE.Mesh(mapGeo, mapMat);
+        mapMesh.rotation.x = -Math.PI / 2;
+        mapMesh.position.set(0, TABLE_Y + 0.01, 0);
+        mapMesh.receiveShadow = true;
+        scene.add(mapMesh);
+      }
+
+      // Build a Stylized 3D WWII General Figure
+      function createGeneralMesh(nation) {
+        const group = new THREE.Group();
+        const uniformMat = new THREE.MeshStandardMaterial({ color: nation.uniform, roughness: 0.75 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.6 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xdcb896, roughness: 0.7 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: nation.accent, roughness: 0.5 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.75, roughness: 0.3 });
+
+        // Pedestal Base (Dark Circular Plinth + Brass Rim + Front Nameplate)
+        const plinthMat = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.7, metalness: 0.2, flatShading: true });
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.98, 0.22, 24), plinthMat);
+        plinth.position.y = 0.11;
+        plinth.castShadow = true;
+        plinth.receiveShadow = true;
+        group.add(plinth);
+
+        // Base Floor Ring (glows when active)
+        const baseRingGeo = new THREE.RingGeometry(0.96, 1.15, 28);
+        const baseRingMat = new THREE.MeshBasicMaterial({
+          color: 0xc89b3c, side: THREE.DoubleSide, transparent: true, opacity: 0.35
+        });
+        const baseRing = new THREE.Mesh(baseRingGeo, baseRingMat);
+        baseRing.rotation.x = -Math.PI / 2;
+        baseRing.position.y = 0.03;
+        group.add(baseRing);
+
+        // Front Brass Nameplate
+        const plateCanvas = document.createElement('canvas');
+        plateCanvas.width = 256; plateCanvas.height = 64;
+        const pCtx = plateCanvas.getContext('2d');
+        pCtx.fillStyle = '#181a1f';
+        pCtx.fillRect(0, 0, 256, 64);
+        pCtx.strokeStyle = '#c89b3c';
+        pCtx.lineWidth = 5;
+        pCtx.strokeRect(4, 4, 248, 56);
+        pCtx.fillStyle = '#f3e8d2';
+        pCtx.font = 'bold 26px JetBrains Mono, monospace';
+        pCtx.textAlign = 'center';
+        pCtx.textBaseline = 'middle';
+        const shortTitle = nation.code === 'R' ? 'USSR' : nation.name.toUpperCase();
+        pCtx.fillText(shortTitle, 128, 33);
+        const plateTex = new THREE.CanvasTexture(plateCanvas);
+        const plateMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 0.26, 0.06),
+          [brassMat, brassMat, brassMat, brassMat, new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.4 }), brassMat]
+        );
+        plateMesh.position.set(0, 0.14, 0.92);
+        plateMesh.rotation.x = -0.35;
+        group.add(plateMesh);
+
+        const flatUniform = new THREE.MeshStandardMaterial({ color: nation.uniform, roughness: 0.72, flatShading: true });
+        const flatAccent = new THREE.MeshStandardMaterial({ color: nation.accent, roughness: 0.55, flatShading: true });
+        const leatherMat = new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.6, flatShading: true });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: nation.code === 'F' ? 0x3b5882 : nation.uniform, roughness: 0.78, flatShading: true });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: nation.code === 'A' ? 0xc4b589 : 0xdbe2ea, roughness: 0.8, flatShading: true });
+
+        // Low-Poly Legs & Boots standing on the pedestal
+        const thighGeo = new THREE.BoxGeometry(0.32, 1.05, 0.34);
+        const shinGeo = new THREE.BoxGeometry(0.28, 0.78, 0.30);
+        const bootGeo = new THREE.BoxGeometry(0.30, 0.24, 0.44);
+
+        const leftThigh = new THREE.Mesh(thighGeo, pantsMat); leftThigh.position.set(-0.24, 1.68, 0); leftThigh.castShadow = true;
+        const rightThigh = new THREE.Mesh(thighGeo, pantsMat); rightThigh.position.set(0.24, 1.68, 0); rightThigh.castShadow = true;
+        const leftShin = new THREE.Mesh(shinGeo, leatherMat); leftShin.position.set(-0.24, 0.78, 0); leftShin.castShadow = true;
+        const rightShin = new THREE.Mesh(shinGeo, leatherMat); rightShin.position.set(0.24, 0.78, 0); rightShin.castShadow = true;
+        const leftBoot = new THREE.Mesh(bootGeo, leatherMat); leftBoot.position.set(-0.24, 0.33, 0.06); leftBoot.castShadow = true;
+        const rightBoot = new THREE.Mesh(bootGeo, leatherMat); rightBoot.position.set(0.24, 0.33, 0.06); rightBoot.castShadow = true;
+        group.add(leftThigh, rightThigh, leftShin, rightShin, leftBoot, rightBoot);
+
+        // Upper Body Pivot (Low-Poly Stylized Torso)
+        const torsoGroup = new THREE.Group();
+        torsoGroup.position.set(0, 2.2, 0);
+        group.add(torsoGroup);
+
+        // Faceted Boxy Low-Poly Tunic + Lapels + Chest Pockets + Brass Buttons
+        const tunic = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.55, 0.62), flatUniform);
+        tunic.position.y = 0.82;
+        tunic.castShadow = true;
+        torsoGroup.add(tunic);
+
+        // Collar & Tie / Shirt V-neck
+        const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.40, 0.06), shirtMat);
+        shirt.position.set(0, 1.40, 0.30);
+        torsoGroup.add(shirt);
+        const tie = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.07), leatherMat);
+        tie.position.set(0, 1.36, 0.31);
+        torsoGroup.add(tie);
+
+        // Jacket Lapels (V-cut)
+        const lapelMat = new THREE.MeshStandardMaterial({ color: nation.uniform, roughness: 0.62, flatShading: true });
+        const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.05), lapelMat);
+        lapelL.position.set(-0.15, 1.34, 0.31); lapelL.rotation.z = -0.22;
+        const lapelR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.05), lapelMat);
+        lapelR.position.set(0.15, 1.34, 0.31); lapelR.rotation.z = 0.22;
+        torsoGroup.add(lapelL, lapelR);
+
+        // Collar Tabs
+        const tabGeo = new THREE.BoxGeometry(0.14, 0.08, 0.06);
+        const tabL = new THREE.Mesh(tabGeo, flatAccent); tabL.position.set(-0.22, 1.52, 0.31);
+        const tabR = new THREE.Mesh(tabGeo, flatAccent); tabR.position.set(0.22, 1.52, 0.31);
+        torsoGroup.add(tabL, tabR);
+
+        // Chest Pockets + Center Brass Buttons
+        const pocketGeo = new THREE.BoxGeometry(0.24, 0.22, 0.04);
+        const pockL = new THREE.Mesh(pocketGeo, lapelMat); pockL.position.set(-0.26, 0.96, 0.315);
+        const pockR = new THREE.Mesh(pocketGeo, lapelMat); pockR.position.set(0.26, 0.96, 0.315);
+        torsoGroup.add(pockL, pockR);
+        for (let b = 0; b < 3; b++) {
+          const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 8), brassMat);
+          btn.rotation.x = Math.PI / 2;
+          btn.position.set(0, 0.56 + b * 0.24, 0.318);
+          torsoGroup.add(btn);
+        }
+
+        // Leather Belt & Brass Buckle
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 0.66), leatherMat);
+        belt.position.y = 0.32;
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.15, 0.06), brassMat);
+        buckle.position.set(0, 0.32, 0.33);
+        torsoGroup.add(belt, buckle);
+
+        // Sam Browne Diagonal Cross-Belt (Britain & China)
+        if (nation.code === 'B' || nation.code === 'C') {
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.42, 0.65), leatherMat);
+          strap.position.set(0, 0.92, 0.01);
+          strap.rotation.z = 0.42;
+          torsoGroup.add(strap);
+        }
+
+        // Shoulder Epaulettes (with brass button)
+        const epGeo = new THREE.BoxGeometry(0.28, 0.07, 0.22);
+        const epL = new THREE.Mesh(epGeo, flatAccent); epL.position.set(-0.42, 1.62, 0);
+        const epR = new THREE.Mesh(epGeo, flatAccent); epR.position.set(0.42, 1.62, 0);
+        torsoGroup.add(epL, epR);
+
+        // Multi-Color Medal Ribbons & Badges
+        const rRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+        const rBlue = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 });
+        const m1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.04), rRed); m1.position.set(0.18, 1.18, 0.32);
+        const m2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.04), brassMat); m2.position.set(0.26, 1.18, 0.32);
+        const m3 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.04), rBlue); m3.position.set(0.34, 1.18, 0.32);
+        torsoGroup.add(m1, m2, m3);
+        if (nation.code === 'G') {
+          const cross = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.05), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.3 }));
+          cross.position.set(-0.22, 1.16, 0.32);
+          torsoGroup.add(cross);
+        }
+
+        // Head + Expressive Facial Features + Nation-Specific Hat
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.88, 0);
+        torsoGroup.add(headGroup);
+
+        const skinTone = new THREE.MeshStandardMaterial({ color: 0xe4b898, roughness: 0.72, flatShading: true });
+        const head = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.24, 0.46, 12), skinTone);
+        head.castShadow = true;
+        headGroup.add(head);
+
+        // Ears, Nose, Brows & Eyes
+        const earGeo = new THREE.BoxGeometry(0.06, 0.13, 0.09);
+        const earL = new THREE.Mesh(earGeo, skinTone); earL.position.set(-0.26, 0.0, 0);
+        const earR = new THREE.Mesh(earGeo, skinTone); earR.position.set(0.26, 0.0, 0);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.09), skinTone);
+        nose.position.set(0, -0.01, 0.25);
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, flatShading: true });
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.035, 0.03), eyeMat); eyeL.position.set(-0.09, 0.04, 0.245);
+        const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.035, 0.03), eyeMat); eyeR.position.set(0.09, 0.04, 0.245);
+        const browL = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.035), hairMat); browL.position.set(-0.09, 0.085, 0.248); browL.rotation.z = 0.08;
+        const browR = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.035), hairMat); browR.position.set(0.09, 0.085, 0.248); browR.rotation.z = -0.08;
+        headGroup.add(earL, earR, nose, eyeL, eyeR, browL, browR);
+
+        // Distinctive Officer Moustaches
+        if (nation.code === 'B' || nation.code === 'R' || nation.code === 'F') {
+          const stache = new THREE.Mesh(new THREE.BoxGeometry(nation.code === 'R' ? 0.20 : 0.16, 0.045, 0.05), hairMat);
+          stache.position.set(0, -0.07, 0.255);
+          headGroup.add(stache);
+        } else if (nation.code === 'G') {
+          const stache = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.05), hairMat);
+          stache.position.set(0, -0.07, 0.255);
+          headGroup.add(stache);
+        }
+
+        const shinyVisorMat = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.25, metalness: 0.35, flatShading: true });
+        if (nation.code === 'F') {
+          const kepi = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.26, 0.26, 12), flatUniform);
+          kepi.position.y = 0.28;
+          const kBand1 = new THREE.Mesh(new THREE.CylinderGeometry(0.276, 0.276, 0.045, 12), brassMat);
+          kBand1.position.y = 0.17;
+          const kBand2 = new THREE.Mesh(new THREE.CylinderGeometry(0.274, 0.274, 0.03, 12), brassMat);
+          kBand2.position.y = 0.24;
+          const kVisor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.20), shinyVisorMat);
+          kVisor.position.set(0, 0.14, 0.22);
+          kVisor.rotation.x = 0.22;
+          headGroup.add(kepi, kBand1, kBand2, kVisor);
+        } else if (nation.code === 'J') {
+          const jCap = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.28, 0.22, 10), flatUniform);
+          jCap.position.y = 0.24;
+          const jFlap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.26, 0.28), flatUniform);
+          jFlap.position.set(0, 0.05, -0.10);
+          const jVisor = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.04, 0.18), flatUniform);
+          jVisor.position.set(0, 0.14, 0.22);
+          jVisor.rotation.x = 0.25;
+          const jStar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), flatAccent);
+          jStar.position.set(0, 0.24, 0.26);
+          headGroup.add(jCap, jFlap, jVisor, jStar);
+        } else {
+          const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.18, 14), flatUniform);
+          capCrown.position.y = 0.26;
+          const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.08, 14), nation.code === 'G' || nation.code === 'C' ? leatherMat : flatAccent);
+          capBand.position.y = 0.16;
+          const chinStrap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.05), brassMat);
+          chinStrap.position.set(0, 0.145, 0.25);
+          const visor = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.04, 0.22), shinyVisorMat);
+          visor.position.set(0, 0.12, 0.22);
+          visor.rotation.x = 0.26;
+          const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.05), nation.code === 'G' || nation.code === 'C' ? new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7 }) : brassMat);
+          emblem.position.set(0, 0.25, 0.31);
+          headGroup.add(capCrown, capBand, chinStrap, visor, emblem);
+        }
+
+        // Low-Poly Block Arms, Cuffs & Hands
+        const armGeo = new THREE.BoxGeometry(0.22, 1.18, 0.24);
+        const cuffGeo = new THREE.BoxGeometry(0.24, 0.10, 0.26);
+        const handMat = skinTone;
+        const leftArm = new THREE.Mesh(armGeo, flatUniform);
+        leftArm.position.set(-0.62, 0.92, 0.06);
+        leftArm.rotation.x = -0.18;
+        const leftCuff = new THREE.Mesh(cuffGeo, lapelMat);
+        leftCuff.position.set(-0.62, 0.40, 0.14);
+        leftCuff.rotation.x = -0.18;
+        const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.18), handMat);
+        leftHand.position.set(-0.62, 0.26, 0.16);
+        torsoGroup.add(leftArm, leftCuff, leftHand);
+
+        // Right Arm Pivot (animated when gesturing / active)
+        const rightArmGroup = new THREE.Group();
+        rightArmGroup.position.set(0.62, 1.48, 0);
+        torsoGroup.add(rightArmGroup);
+
+        const rightArm = new THREE.Mesh(armGeo, flatUniform);
+        rightArm.position.set(0, -0.56, 0.06);
+        rightArm.rotation.x = -0.18;
+        const rightCuff = new THREE.Mesh(cuffGeo, lapelMat);
+        rightCuff.position.set(0, -1.06, 0.14);
+        rightCuff.rotation.x = -0.18;
+        const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.18), handMat);
+        rightHand.position.set(0, -1.18, 0.16);
+        rightArmGroup.add(rightArm, rightCuff, rightHand);
+
+        // Position & Orient General facing the center of the table
+        group.position.set(nation.generalPos[0], 0, nation.generalPos[2]);
+        group.lookAt(0, 0, 0);
+
+        torsoGroup.rotation.x = 0.08;
+        applyHologramToGeneral(group, nation.code);
+
+        scene.add(group);
+        return {
+          group,
+          torso: torsoGroup,
+          head: headGroup,
+          rightArm: rightArmGroup,
+          baseRing,
+          epauletteMat: flatAccent,
+          phase: Math.random() * Math.PI * 2,
+          activeType: null
+        };
+      }
+
+      // Build a Typical National Drink on the Table in front of each General
+      function createNationDrink(code) {
+        const g = new THREE.Group();
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.42, roughness: 0.12, metalness: 0.1 });
+        const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 });
+
+        if (code === 'I') {
+          // Wine glass with red wine
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.03, 12), glassMat); foot.position.y = 0.015;
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 8), glassMat); stem.position.y = 0.11;
+          const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.07, 0.18, 12), glassMat); bowl.position.y = 0.27;
+          const wine = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.06, 0.11, 12), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.2 })); wine.position.y = 0.24;
+          g.add(foot, stem, bowl, wine);
+        } else if (code === 'F') {
+          // Champagne flute
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.03, 12), glassMat); foot.position.y = 0.015;
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.20, 8), glassMat); stem.position.y = 0.12;
+          const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.26, 12), glassMat); flute.position.y = 0.34;
+          const champ = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.045, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.2 })); champ.position.y = 0.31;
+          g.add(foot, stem, flute, champ);
+        } else if (code === 'B') {
+          // British teacup + saucer
+          const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.03, 16), porcelainMat); saucer.position.y = 0.015;
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.14, 14), porcelainMat); cup.position.y = 0.09;
+          const tea = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.02, 12), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.25 })); tea.position.y = 0.145;
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10, Math.PI), porcelainMat);
+          handle.position.set(0.11, 0.10, 0); handle.rotation.z = -Math.PI / 2;
+          g.add(saucer, cup, tea, handle);
+        } else if (code === 'G') {
+          // German beer stein with foam
+          const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.32, 14), glassMat); mug.position.y = 0.16;
+          const beer = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.24, 14), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.2 })); beer.position.y = 0.13;
+          const foam = new THREE.Mesh(new THREE.CylinderGeometry(0.122, 0.12, 0.06, 14), new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.85 })); foam.position.y = 0.28;
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.02, 6, 10, Math.PI), glassMat);
+          handle.position.set(0.13, 0.16, 0); handle.rotation.z = -Math.PI / 2;
+          g.add(mug, beer, foam, handle);
+        } else if (code === 'R') {
+          // Russian vodka bottle + shot glass
+          const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.34, 12), glassMat); bottle.position.set(-0.08, 0.17, 0);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.12, 10), glassMat); neck.position.set(-0.08, 0.38, 0);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 10), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); cap.position.set(-0.08, 0.45, 0);
+          const shot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.045, 0.11, 10), glassMat); shot.position.set(0.10, 0.055, 0.05);
+          g.add(bottle, neck, cap, shot);
+        } else if (code === 'A') {
+          // American whiskey rocks glass with ice
+          const tumbler = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.18, 12), glassMat); tumbler.position.y = 0.09;
+          const whiskey = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.09, 0.10, 12), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.2 })); whiskey.position.y = 0.06;
+          const ice = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.75 })); ice.position.set(0.01, 0.09, 0); ice.rotation.y = 0.5;
+          g.add(tumbler, whiskey, ice);
+        } else if (code === 'J') {
+          // Japanese sake carafe (tokkuri) + cup (ochoko)
+          const tokkuri = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.26, 12), porcelainMat); tokkuri.position.set(-0.07, 0.13, 0);
+          const ochoko = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.09, 10), porcelainMat); ochoko.position.set(0.10, 0.045, 0.04);
+          g.add(tokkuri, ochoko);
+        } else if (code === 'C') {
+          // Chinese green tea cup
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.14, 12), porcelainMat); cup.position.y = 0.07;
+          const greenTea = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.02, 12), new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.3 })); greenTea.position.y = 0.125;
+          g.add(cup, greenTea);
+        } else {
+          // Hungary: Tokaj / Palinka glass
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.025, 10), glassMat); foot.position.y = 0.012;
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 8), glassMat); stem.position.y = 0.08;
+          const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.055, 0.14, 10), glassMat); bowl.position.y = 0.20;
+          const tokaj = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.05, 0.08, 10), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.2 })); tokaj.position.y = 0.18;
+          g.add(foot, stem, bowl, tokaj);
+        }
+        return g;
+      }
+
+      // Build Static Capital Pawns & Projected HTML Labels
+      function buildGeneralsAndMarkers() {
+        const labelsLayer = document.getElementById('labels-layer');
+        labelsLayer.innerHTML = '';
+        capitalLabels = {};
+        generalLabels = {};
+        generals = {};
+        capitalStems = {};
+
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 });
+
+        for (const code of NATION_ORDER) {
+          const n = NATIONS[code];
+
+          // 1. General 3D Figure
+          generals[code] = createGeneralMesh(n);
+
+          // 1b. Typical National Drink on the Table Edge in front of General
+          const drink = createNationDrink(code);
+          const gx = n.generalPos[0], gz = n.generalPos[2];
+          const dx = Math.abs(gx) > 9.2 ? (gx > 0 ? TABLE_W / 2 - 0.55 : -TABLE_W / 2 + 0.55) : gx + 0.55;
+          const dz = Math.abs(gz) > 5.2 ? (gz > 0 ? TABLE_D / 2 - 0.55 : -TABLE_D / 2 + 0.55) : gz + 0.55;
+          drink.position.set(dx, TABLE_Y, dz);
+          scene.add(drink);
+
+          // General floating badge above head
+          const gEl = document.createElement('div');
+          gEl.className = 'general-tag';
+          gEl.innerHTML = `<div class="general-tag-inner">GEN. ${n.name.toUpperCase()} [${code}]</div>`;
+          gEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            focusOnNation(code);
+          });
+          labelsLayer.appendChild(gEl);
+          generalLabels[code] = {
+            el: gEl,
+            pos: new THREE.Vector3(n.generalPos[0], 4.85, n.generalPos[2])
+          };
+
+          // 2. Capital Brass War-Room Pawn on Map
+          const pos = latLonToTablePos(n.lat, n.lon, 0.02);
+          const pawnGroup = new THREE.Group();
+          pawnGroup.position.copy(pos);
+
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.12, 16), brassMat);
+          base.position.y = 0.06;
+          const stemMat = new THREE.MeshStandardMaterial({ color: n.accent, roughness: 0.4 });
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.35, 12), stemMat);
+          stem.position.y = 0.26;
+          const topBall = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), brassMat);
+          topBall.position.y = 0.46;
+          pawnGroup.add(base, stem, topBall);
+          scene.add(pawnGroup);
+          capitalStems[code] = stemMat;
+
+          // Capital HTML Label
+          const cEl = document.createElement('div');
+          cEl.className = 'map-label';
+          cEl.innerHTML = `<div class="map-label-inner"><span class="cap-code text-amber-400">[${code}]</span><span>${n.capital}</span></div>`;
+          cEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            focusOnNation(code);
+          });
+          labelsLayer.appendChild(cEl);
+          capitalLabels[code] = { el: cEl, pos: pos.clone().add(new THREE.Vector3(0, 0.55, 0)) };
+        }
+
+        // 3. Static Poland (Country P - Varsavia) Trigger Marker on European Map
+        const polPos = latLonToTablePos(52.23, 21.01, 0.02);
+        const polGroup = new THREE.Group();
+        polGroup.position.copy(polPos);
+        const polBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.10, 14), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 }));
+        polBase.position.y = 0.05;
+        const polStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.10, 0.28, 12), new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45 }));
+        polStem.position.y = 0.22;
+        const polBall = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+        polBall.position.y = 0.38;
+        polGroup.add(polBase, polStem, polBall);
+        scene.add(polGroup);
+
+        const pEl = document.createElement('div');
+        pEl.className = 'map-label';
+        pEl.innerHTML = `<div class="map-label-inner" style="border-color:rgba(225,29,72,0.55)"><span class="text-rose-400">[P]</span><span>Varsavia (Polonia)</span></div>`;
+        labelsLayer.appendChild(pEl);
+        capitalLabels['P'] = { el: pEl, pos: polPos.clone().add(new THREE.Vector3(0, 0.48, 0)) };
+      }
+
+      function tweenCamera(endPos, endTarget, duration = 750) {
+        if (!camera || !controls) return;
+        camTween = {
+          startTime: performance.now(),
+          duration,
+          startPos: camera.position.clone(),
+          endPos: endPos.clone(),
+          startTarget: controls.target.clone(),
+          endTarget: endTarget.clone(),
+        };
+      }
+
+      // Focus camera smoothly on a nation's general & capital
+      function focusOnNation(code) {
+        const n = NATIONS[code];
+        if (!n) return;
+        const capPos = latLonToTablePos(n.lat, n.lon, 0);
+        const gPos = new THREE.Vector3(n.generalPos[0], 3.0, n.generalPos[2]);
+        // Place camera slightly behind/beside the general looking at their capital
+        const dir = gPos.clone().sub(capPos).normalize();
+        const camPos = gPos.clone().add(dir.multiplyScalar(6.5)).add(new THREE.Vector3(0, 4.8, 0));
+        tweenCamera(camPos, capPos.clone().add(new THREE.Vector3(0, 0.4, 0)));
+      }
+
+      // Clear Three.js Group
+      function clearGroup(group) {
+        while (group.children.length > 0) {
+          const obj = group.children[0];
+          group.remove(obj);
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+            else obj.material.dispose();
+          }
+        }
+      }
+
+      // Render Turn-by-Turn 3D Tactical Arcs, Mobilization Rings & General Reactions
+      function renderSceneForDay(dayData) {
+        clearGroup(arcsGroup);
+        clearGroup(ringsGroup);
+        clearGroup(pawnsGroup);
+        animatedPulses = [];
+        animatedRings = [];
+        activeArcObjects = [];
+
+        // Determine war & active nations
+        const warNations = new Set();
+        const nationActionType = {};
+
+        dayData.relations.forEach(r => {
+          if (r.type === 'war') { warNations.add(r.a); warNations.add(r.b); }
+        });
+
+        dayData.actions.forEach(a => {
+          if (a.type === 'war') {
+            warNations.add(a.source);
+            if (a.target) warNations.add(a.target);
+          }
+          if (a.type !== 'wait') {
+            // Prioritize war > pressure > alliance > diplomacy > mobilization
+            const priority = { war: 5, pressure: 4, alliance: 3, diplomacy: 2, mobilization: 1 };
+            const prev = nationActionType[a.source];
+            if (!prev || (priority[a.type] || 0) > (priority[prev] || 0)) {
+              nationActionType[a.source] = a.type;
+            }
+          }
+        });
+
+        // Compute Alliance Blocs so allied Capitals & Shoulder Epaulettes share the exact same color
+        const adj = {};
+        NATION_ORDER.forEach(c => { adj[c] = []; });
+        dayData.relations.forEach(r => {
+          if (r.type === 'alliance' && adj[r.a] && adj[r.b]) {
+            adj[r.a].push(r.b);
+            adj[r.b].push(r.a);
+          }
+        });
+        const allianceColorMap = {};
+        const visited = new Set();
+        let blocIdx = 0;
+        for (const c of NATION_ORDER) {
+          if (visited.has(c) || adj[c].length === 0) continue;
+          const comp = [];
+          const q = [c];
+          visited.add(c);
+          while (q.length > 0) {
+            const cur = q.shift();
+            comp.push(cur);
+            for (const nxt of adj[cur]) {
+              if (!visited.has(nxt)) {
+                visited.add(nxt);
+                q.push(nxt);
+              }
+            }
+          }
+          if (comp.length >= 2) {
+            const colHex = ALLIANCE_BLOC_COLORS[blocIdx % ALLIANCE_BLOC_COLORS.length];
+            comp.forEach(m => { allianceColorMap[m] = colHex; });
+            blocIdx++;
+          }
+        }
+
+        // Update Generals & Capital Mobilization Effects
+        const troopMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.35 });
+        for (const code of NATION_ORDER) {
+          const n = NATIONS[code];
+          const gen = generals[code];
+          const isMob = dayData.mobilized.includes(code);
+          const isWar = warNations.has(code);
+          const actType = nationActionType[code] || null;
+          const sharedColor = allianceColorMap[code] !== undefined ? allianceColorMap[code] : 0xf8fafc;
+
+          if (gen.epauletteMat) gen.epauletteMat.color.setHex(sharedColor);
+          if (capitalStems[code]) capitalStems[code].color.setHex(sharedColor);
+          const capCodeSpan = capitalLabels[code].el.querySelector('.cap-code');
+          if (capCodeSpan) {
+            capCodeSpan.style.color = allianceColorMap[code] !== undefined
+              ? ('#' + sharedColor.toString(16).padStart(6, '0'))
+              : '#f8fafc';
+          }
+
+          gen.activeType = actType;
+          const gLabel = generalLabels[code].el;
+          gLabel.classList.toggle('is-active', Boolean(actType));
+
+          if (actType) {
+            const hex = (CATEGORY_META[actType] || CATEGORY_META.diplomacy).hex;
+            gen.baseRing.material.color.setHex(hex);
+            gen.baseRing.material.opacity = 0.85;
+          } else {
+            gen.baseRing.material.color.setHex(0xc89b3c);
+            gen.baseRing.material.opacity = 0.25;
+          }
+
+          capitalLabels[code].el.classList.toggle('is-mobilized', isMob);
+          capitalLabels[code].el.classList.toggle('is-war', isWar);
+
+          if (isMob) {
+            const capPos = latLonToTablePos(n.lat, n.lon, 0.03);
+            // Pulsing 3D Ring on Table
+            const rGeo = new THREE.RingGeometry(0.32, 0.44, 28);
+            const rMat = new THREE.MeshBasicMaterial({
+              color: isWar ? 0xef4444 : 0xf59e0b,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.85
+            });
+            const ring = new THREE.Mesh(rGeo, rMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.copy(capPos);
+            ringsGroup.add(ring);
+            animatedRings.push({ mesh: ring, phase: Math.random() * Math.PI * 2 });
+
+            // Small brass military blocks around mobilized capital
+            for (let k = 0; k < 2; k++) {
+              const ang = k * Math.PI + 0.6;
+              const block = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.12), troopMat);
+              block.position.set(capPos.x + Math.cos(ang) * 0.42, TABLE_Y + 0.07, capPos.z + Math.sin(ang) * 0.42);
+              block.castShadow = true;
+              pawnsGroup.add(block);
+            }
+          }
+        }
+
+        // Draw 3D Animated Arcs above the Table for Directed Actions
+        dayData.actions.forEach((act, idx) => {
+          if (!act.source || !act.target || act.source === act.target) return;
+          const src = NATIONS[act.source];
+          const tgt = NATIONS[act.target];
+          if (!src || !tgt) return;
+
+          const start = latLonToTablePos(src.lat, src.lon, 0.35);
+          const end = latLonToTablePos(tgt.lat, tgt.lon, 0.35);
+          const dist = start.distanceTo(end);
+          const mid = start.clone().add(end).multiplyScalar(0.5);
+          mid.y = TABLE_Y + Math.min(4.2, 0.9 + dist * 0.26);
+
+          const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+          const points = curve.getPoints(44);
+          const meta = CATEGORY_META[act.type] || CATEGORY_META.diplomacy;
+
+          const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+          const lineMat = new THREE.LineBasicMaterial({ color: meta.hex, transparent: true, opacity: 0.82 });
+          const line = new THREE.Line(lineGeo, lineMat);
+          arcsGroup.add(line);
+
+          // Traveling Glowing Pulse Particle
+          const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.12, 10, 10),
+            new THREE.MeshBasicMaterial({ color: meta.hex })
+          );
+          arcsGroup.add(dot);
+
+          animatedPulses.push({ curve, dot, t: Math.random(), speed: 0.005 + Math.random() * 0.002 });
+          activeArcObjects.push({ actionIdx: idx, mat: lineMat });
+        });
+      }
+
+      function highlightActionArc(actionIdx) {
+        activeArcObjects.forEach(obj => {
+          if (actionIdx === null) obj.mat.opacity = 0.82;
+          else obj.mat.opacity = obj.actionIdx === actionIdx ? 1.0 : 0.16;
+        });
+      }
+
+      function initWarRoom() {
+        const container = document.getElementById('viewport-container');
+        const canvas = document.getElementById('warroom-canvas');
+
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0a0b0e, 0.018);
+
+        camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 0.1, 150);
+        camera.position.set(0, 14.5, 19.5);
+
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.maxPolarAngle = Math.PI / 2 - 0.08;
+        controls.minDistance = 6.5;
+        controls.maxDistance = 32;
+        controls.target.set(0, TABLE_Y, 0);
+        controls.addEventListener('start', () => { camTween = null; });
+
+        // Ambient & Subtle Rim Lighting
+        scene.add(new THREE.AmbientLight(0xdbeafe, 0.35));
+        const rim = new THREE.DirectionalLight(0x94a3b8, 0.3);
+        rim.position.set(-12, 14, 12);
+        scene.add(rim);
+
+        arcsGroup = new THREE.Group();
+        ringsGroup = new THREE.Group();
+        pawnsGroup = new THREE.Group();
+        scene.add(arcsGroup, ringsGroup, pawnsGroup);
+
+        buildWarRoomEnvironment();
+        buildTacticalTable();
+        buildGeneralsAndMarkers();
+
+        window.addEventListener('resize', () => {
+          const w = container.clientWidth;
+          const h = container.clientHeight;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        });
+      }
+
+      // Project 3D Positions to 2D HTML Labels
+      function updateProjectedLabels() {
+        const container = document.getElementById('viewport-container');
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+
+        const projectOne = (item) => {
+          const v = item.pos.clone().project(camera);
+          if (v.z > 1) {
+            item.el.style.opacity = '0';
+            item.el.style.pointerEvents = 'none';
+            return;
+          }
+          const x = (v.x * 0.5 + 0.5) * w;
+          const y = (-v.y * 0.5 + 0.5) * h;
+          item.el.style.opacity = '1';
+          item.el.style.pointerEvents = 'auto';
+          item.el.style.left = `${x}px`;
+          item.el.style.top = `${y}px`;
+        };
+
+        for (const c of NATION_ORDER) {
+          projectOne(capitalLabels[c]);
+          projectOne(generalLabels[c]);
+        }
+        if (capitalLabels['P']) projectOne(capitalLabels['P']);
+      }
+
+      // Animation Loop
+      function animate() {
+        requestAnimationFrame(animate);
+        const now = performance.now();
+        const t = now * 0.001;
+
+        // Smooth Camera Tweening
+        if (camTween) {
+          const p = Math.min(1, (now - camTween.startTime) / camTween.duration);
+          const ease = 1 - Math.pow(1 - p, 3);
+          camera.position.lerpVectors(camTween.startPos, camTween.endPos, ease);
+          controls.target.lerpVectors(camTween.startTarget, camTween.endTarget, ease);
+          if (p >= 1) camTween = null;
+        }
+        controls.update();
+
+        // Animate Generals (Breathing, Head Turning, Active Leaning & Pointing)
+        for (const code of NATION_ORDER) {
+          const g = generals[code];
+          const isActive = Boolean(g.activeType);
+          const breath = Math.sin(t * 2.1 + g.phase) * 0.025;
+          const targetLean = isActive ? 0.28 : 0.13;
+          g.torso.rotation.x += (targetLean + breath - g.torso.rotation.x) * 0.08;
+          g.head.rotation.y = Math.sin(t * 0.9 + g.phase) * (isActive ? 0.22 : 0.12);
+
+          // Right arm gestures when nation is active in this turn
+          const armGesture = isActive ? (-0.28 + Math.sin(t * 4.0 + g.phase) * 0.14) : 0;
+          g.rightArm.rotation.x += (armGesture - g.rightArm.rotation.x) * 0.1;
+        }
+
+        // Animate Pulses along Tactical Arcs
+        for (const p of animatedPulses) {
+          p.t = (p.t + p.speed) % 1;
+          p.dot.position.copy(p.curve.getPointAt(p.t));
+        }
+
+        // Animate Mobilization Rings & Radar Sweep on Table
+        if (radarSweepMesh) radarSweepMesh.rotation.z = -t * 0.9;
+        for (const r of animatedRings) {
+          const cycle = (t * 1.1 + r.phase) % 1;
+          const s = 0.7 + cycle * 1.9;
+          r.mesh.scale.set(s, s, 1);
+          r.mesh.material.opacity = (1 - cycle) * 0.85;
+        }
+
+        renderer.render(scene, camera);
+        updateProjectedLabels();
+      }
+
+      // =========================================================================
+      // 6. UI RENDERING: BOLLETTINO DI GUERRA & TIMELINE
+      // =========================================================================
+      function showToast(msg, colorClass = 'bg-amber-400') {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-msg').textContent = msg;
+        document.getElementById('toast-dot').className = `w-2 h-2 rounded-full ${colorClass}`;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 3200);
+      }
+
+      function renderTimeline() {
+        const container = document.getElementById('timeline-days');
+        container.innerHTML = '';
+        state.days.forEach((d, idx) => {
+          const btn = document.createElement('button');
+          const active = idx === state.currentDayIdx;
+          btn.className = active
+            ? 'px-3 py-1.5 rounded-xl font-mono text-xs font-bold bg-amber-500 text-slate-950 shadow-md shadow-amber-500/25 shrink-0 cursor-pointer transition'
+            : 'px-3 py-1.5 rounded-xl font-mono text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/70 shrink-0 cursor-pointer transition';
+          btn.textContent = `Giorno ${d.day}`;
+          btn.addEventListener('click', () => selectDay(idx));
+          container.appendChild(btn);
+        });
+        document.getElementById('btn-prev-day').disabled = state.currentDayIdx <= 0;
+        document.getElementById('btn-next-day').disabled = state.currentDayIdx >= state.days.length - 1;
+      }
+
+      function renderBulletin(dayData) {
+        document.getElementById('bulletin-title').textContent = `BOLLETTINO DI GUERRA — GIORNO ${dayData.day}`;
+
+        const mobCount = dayData.mobilized.length;
+        const warCount = dayData.relations.filter(r => r.type === 'war').length +
+                         dayData.actions.filter(a => a.type === 'war').length;
+
+        const badge = document.getElementById('situation-badge');
+        if (warCount > 0) {
+          badge.textContent = 'CONFLITTO APERTO';
+          badge.className = 'font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider shrink-0 bg-red-500/20 text-red-300 border-red-500/50';
+        } else if (mobCount >= 4) {
+          badge.textContent = 'MOBILITAZIONE';
+          badge.className = 'font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider shrink-0 bg-amber-500/20 text-amber-300 border-amber-500/50';
+        } else {
+          badge.textContent = 'CRISI DIPLOMATICA';
+          badge.className = 'font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider shrink-0 bg-sky-500/15 text-sky-300 border-sky-500/40';
+        }
+
+        // Mobilization Chips
+        document.getElementById('mob-summary-text').textContent = `${mobCount} / 9 attivi`;
+        const mobGrid = document.getElementById('mobilization-grid');
+        mobGrid.innerHTML = '';
+        for (const code of NATION_ORDER) {
+          const n = NATIONS[code];
+          const isMob = dayData.mobilized.includes(code);
+          const chip = document.createElement('button');
+          chip.className = isMob
+            ? 'px-2 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/50 text-left flex items-center gap-1.5 cursor-pointer hover:bg-amber-500/25 transition'
+            : 'px-2 py-1.5 rounded-lg bg-bunker/70 border border-slate-800 text-left flex items-center gap-1.5 opacity-60 cursor-pointer hover:opacity-100 transition';
+          chip.innerHTML = `
+            <span class="w-1.5 h-1.5 rounded-full shrink-0 ${isMob ? 'bg-amber-400 shadow-[0_0_6px_#f59e0b]' : 'bg-slate-600'}"></span>
+            <span class="font-mono text-[10px] font-bold ${isMob ? 'text-amber-300' : 'text-slate-400'}">${code}</span>
+            <span class="text-[10px] text-slate-300 truncate">${n.name.split(' ')[0]}</span>
+          `;
+          chip.addEventListener('click', () => focusOnNation(code));
+          mobGrid.appendChild(chip);
+        }
+
+        // Actions List
+        const listEl = document.getElementById('actions-list');
+        listEl.innerHTML = '';
+        const visibleActions = dayData.actions
+          .map((act, originalIdx) => ({ ...act, originalIdx }))
+          .filter(act => !(state.hideWait && act.type === 'wait'));
+
+        if (visibleActions.length === 0) {
+          listEl.innerHTML = `<div class="p-4 rounded-xl bg-card/70 border border-slate-800 text-center text-xs text-slate-400">Nessuna azione attiva in questo turno.</div>`;
+        } else {
+          visibleActions.forEach(act => {
+            const src = NATIONS[act.source];
+            const tgt = act.target ? NATIONS[act.target] : null;
+            const meta = CATEGORY_META[act.type] || CATEGORY_META.diplomacy;
+
+            const card = document.createElement('div');
+            card.className = `p-3 rounded-xl bg-card/90 hover:bg-slate-800/80 border border-slate-800 transition cursor-pointer ${state.selectedActionIdx === act.originalIdx ? 'action-card-active' : ''}`;
+            card.innerHTML = `
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-bunker text-amber-400 border border-amber-500/30">[${src.code}]</span>
+                  <span class="text-xs font-semibold text-slate-100 truncate">${src.name}</span>
+                  ${tgt ? `<span class="text-slate-500 text-xs">→</span><span class="font-mono text-[11px] font-semibold text-sky-300 truncate">[${tgt.code}] ${tgt.name}</span>` : ''}
+                </div>
+                <span class="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md border shrink-0 ${meta.badge}">${meta.label}</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">${act.text}</p>
+            `;
+            card.addEventListener('click', () => {
+              state.selectedActionIdx = act.originalIdx;
+              highlightActionArc(act.originalIdx);
+              renderBulletin(dayData);
+              focusOnNation(act.source);
+            });
+            listEl.appendChild(card);
+          });
+        }
+
+        // Active Relations
+        const relEl = document.getElementById('relations-list');
+        relEl.innerHTML = '';
+        if (dayData.relations.length === 0) {
+          relEl.innerHTML = `<div class="p-3 rounded-xl bg-bunker/70 border border-slate-800 text-xs text-slate-400 font-mono">Nessun trattato o conflitto formalizzato (matrice *-*).</div>`;
+        } else {
+          dayData.relations.forEach(rel => {
+            const nA = NATIONS[rel.a], nB = NATIONS[rel.b];
+            const cls = rel.type === 'war'
+              ? 'border-red-500/40 bg-red-950/30 text-red-200'
+              : (rel.type === 'alliance' ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200' : 'border-sky-500/40 bg-sky-950/30 text-sky-200');
+            const row = document.createElement('div');
+            row.className = `px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 ${cls}`;
+            row.innerHTML = `
+              <span class="font-semibold">[${nA.code}] ${nA.name} ↔ [${nB.code}] ${nB.name}</span>
+              <span class="font-mono text-[10px] uppercase tracking-wider shrink-0">${rel.label}</span>
+            `;
+            relEl.appendChild(row);
+          });
+        }
+      }
+
+      function selectDay(idx) {
+        if (idx < 0 || idx >= state.days.length) return;
+        state.currentDayIdx = idx;
+        state.selectedActionIdx = null;
+        const dayData = state.days[idx];
+        try { renderTimeline(); } catch (e) { console.error('renderTimeline error:', e); }
+        try { renderBulletin(dayData); } catch (e) { console.error('renderBulletin error:', e); }
+        try { if (typeof arcsGroup !== 'undefined' && arcsGroup) renderSceneForDay(dayData); } catch (e) { console.error('renderSceneForDay error:', e); }
+      }
+
+      function togglePlay() {
+        state.isPlaying = !state.isPlaying;
+        document.getElementById('icon-play').classList.toggle('hidden', state.isPlaying);
+        document.getElementById('icon-pause').classList.toggle('hidden', !state.isPlaying);
+        document.getElementById('play-label').textContent = state.isPlaying ? 'Pausa' : 'Play';
+        if (state.isPlaying) {
+          state.playInterval = setInterval(() => {
+            selectDay((state.currentDayIdx + 1) % state.days.length);
+          }, 3600);
+        } else {
+          clearInterval(state.playInterval);
+        }
+      }
+
+      // =========================================================================
+      // 7. UI EVENTS & BOOTSTRAP
+      // =========================================================================
+      function bindUIEvents() {
+        document.getElementById('btn-prev-day').addEventListener('click', () => {
+          if (state.isPlaying) togglePlay();
+          selectDay(state.currentDayIdx - 1);
+        });
+        document.getElementById('btn-next-day').addEventListener('click', () => {
+          if (state.isPlaying) togglePlay();
+          selectDay(state.currentDayIdx + 1);
+        });
+        document.getElementById('btn-play-pause').addEventListener('click', togglePlay);
+
+        // Camera Preset Buttons
+        const setActiveCamBtn = (activeId) => {
+          document.querySelectorAll('.cam-preset-btn').forEach(btn => {
+            const isActive = btn.id === activeId;
+            btn.className = isActive
+              ? 'cam-preset-btn px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/50 text-[11px] font-semibold transition cursor-pointer'
+              : 'cam-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer';
+          });
+        };
+        document.getElementById('btn-cam-europe').addEventListener('click', () => {
+          setActiveCamBtn('btn-cam-europe');
+          tweenCamera(new THREE.Vector3(0, 11.4, 8.2), new THREE.Vector3(0, TABLE_Y, 0.2));
+        });
+        document.getElementById('btn-cam-overview').addEventListener('click', () => {
+          setActiveCamBtn('btn-cam-overview');
+          tweenCamera(new THREE.Vector3(0, 14.5, 19.5), new THREE.Vector3(0, TABLE_Y, 0));
+        });
+        document.getElementById('btn-cam-table').addEventListener('click', () => {
+          setActiveCamBtn('btn-cam-table');
+          tweenCamera(new THREE.Vector3(0, 16.5, 4.5), new THREE.Vector3(0, TABLE_Y, 0));
+        });
+        document.getElementById('btn-cam-generals').addEventListener('click', () => {
+          setActiveCamBtn('btn-cam-generals');
+          tweenCamera(new THREE.Vector3(-12.5, 7.2, 11.5), new THREE.Vector3(0, TABLE_Y + 0.6, 0));
+        });
+
+        document.getElementById('toggle-hide-wait').addEventListener('change', (e) => {
+          state.hideWait = e.target.checked;
+          renderBulletin(state.days[state.currentDayIdx]);
+        });
+
+        // Import Modal
+        const modal = document.getElementById('import-modal');
+        const openModal = () => { modal.classList.remove('hidden'); modal.classList.add('flex'); };
+        const closeModal = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+
+        document.getElementById('btn-open-import').addEventListener('click', openModal);
+        document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+        document.getElementById('btn-cancel-modal').addEventListener('click', closeModal);
+
+        document.getElementById('btn-load-demo').addEventListener('click', () => {
+          state.days = JSON.parse(JSON.stringify(DEMO_DAYS));
+          state.trigger = DEMO_TRIGGER;
+          document.getElementById('trigger-text').textContent = state.trigger;
+          document.getElementById('data-source-badge').textContent = 'DEMO 4G';
+          selectDay(0);
+          closeModal();
+          showToast('Simulazione Demo WWII (4 Giorni) caricata!');
+        });
+
+        document.getElementById('input-log-file').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const text = ev.target.result || '';
+            document.getElementById('input-raw-log').value = text;
+            const trigMatch = text.match(/^Trigger:\s*(.+)$/m);
+            if (trigMatch) {
+              document.getElementById('input-trigger').value = trigMatch[1].trim();
+            }
+            document.getElementById('btn-parse-log').click();
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-parse-log').addEventListener('click', () => {
+          try {
+            const raw = document.getElementById('input-raw-log').value.trim();
+            const trig = document.getElementById('input-trigger').value.trim();
+            if (!raw) {
+              showToast('Incolla prima i log del terminale di WarPrediction', 'bg-amber-400');
+              return;
+            }
+            const parsed = parseWarPredictionLog(raw);
+            if (parsed.length === 0) {
+              showToast('Nessun turno valido trovato nel log incollato', 'bg-red-400');
+              return;
+            }
+            state.days = parsed;
+            state.trigger = trig || DEMO_TRIGGER;
+            document.getElementById('trigger-text').textContent = state.trigger;
+            document.getElementById('data-source-badge').textContent = `LOG ${parsed.length}G`;
+            if (state.isPlaying) togglePlay();
+            closeModal();
+            selectDay(0);
+            showToast(`Importati ${parsed.length} giorni nella Sala Operativa 3D!`, 'bg-emerald-400');
+          } catch (err) {
+            console.error('Errore btn-parse-log:', err);
+            showToast('Errore importazione: ' + err.message, 'bg-red-400');
+          }
+        });
+      }
+
+      window.onload = function () {
+        try {
+          bindUIEvents();
+        } catch (err) {
+          console.error('Errore bindUIEvents:', err);
+        }
+        try {
+          initWarRoom();
+          selectDay(0);
+          animate();
+        } catch (err) {
+          console.error('Errore avvio Sala Operativa 3D:', err);
+          try { selectDay(0); } catch (_) {}
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
