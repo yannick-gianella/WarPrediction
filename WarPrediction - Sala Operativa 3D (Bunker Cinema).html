@@ -2729,7 +2729,17 @@ Country D's army is mobilized. Country K's army is mobilized.`
 
                 <!-- Full 9-Nation Ranking -->
                 <div class="pt-2 border-t border-slate-700/70 space-y-1">
-                  <div class="font-mono text-[10px] font-bold text-amber-300/90 uppercase mb-1">Classifica Completa (9 Paesi)</div>
+                  ${(() => {
+                    const votes = Object.values(state.secretVotes || {});
+                    if (!votes.length) return `<div class="font-mono text-[10px] font-bold text-amber-300/90 uppercase mb-1">Classifica Completa (9 Paesi)</div>`;
+                    const cntX = votes.filter(v => v.vote === 'X').length;
+                    const cnt0 = votes.filter(v => v.vote === '0').length;
+                    const cntY = votes.filter(v => v.vote === 'Y').length;
+                    return `<div class="flex items-center justify-between mb-1">
+                      <span class="font-mono text-[10px] font-bold text-amber-300/90 uppercase">Classifica Completa (9 Paesi)</span>
+                      <span class="font-mono text-[9px] text-slate-300">Voti Segreti: <span class="text-emerald-300">X:${cntX}</span> · <span class="text-slate-300">0:${cnt0}</span> · <span class="text-rose-300">Y:${cntY}</span></span>
+                    </div>`;
+                  })()}
                   ${rankedNations.map((c, idx) => {
                     const isB1 = leftBloc.members.includes(c);
                     const isB2 = rightBloc.members.includes(c);
@@ -2738,8 +2748,19 @@ Country D's army is mobilized. Country K's army is mobilized.`
                       : (isB2
                         ? ['2 · Blocco 2', 'text-sky-300 border-sky-500/40 bg-sky-950/40']
                         : ['X · Neutrale', 'text-slate-300 border-slate-600 bg-slate-800']);
+                    const sv = (state.secretVotes || {})[c];
+                    let voteBadge = '';
+                    if (sv) {
+                      const vCls = sv.vote === 'X'
+                        ? 'text-emerald-300 border-emerald-500/40 bg-emerald-950/40'
+                        : (sv.vote === 'Y'
+                          ? 'text-rose-300 border-rose-500/40 bg-rose-950/40'
+                          : 'text-slate-300 border-slate-500/40 bg-slate-800/70');
+                      const safeReason = String(sv.reason || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                      voteBadge = ` <span class="font-mono text-[9px] px-1.5 py-0.2 rounded border cursor-help ${vCls}" title="${safeReason}">Voto: ${sv.vote}</span>`;
+                    }
                     return `<div class="flex items-center justify-between text-[11px]">
-                      <span class="text-slate-200 font-medium">#${idx + 1} [${c}] ${NATIONS[c].name} <span class="font-mono text-[9px] px-1.5 py-0.2 rounded border ${gCls}">${gLabel}</span></span>
+                      <span class="text-slate-200 font-medium">#${idx + 1} [${c}] ${NATIONS[c].name} <span class="font-mono text-[9px] px-1.5 py-0.2 rounded border ${gCls}">${gLabel}</span>${voteBadge}</span>
                       <span class="font-mono text-amber-300 font-semibold">${scores[c]}</span>
                     </div>`;
                   }).join('')}

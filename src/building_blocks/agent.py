@@ -183,7 +183,9 @@ class Agent:
 
         else:
             # later situation response
-            text_based_situation = self.board.translate_to_text() + '\n' + self.stick.translate_to_text()
+            casus_warnings = self.board.get_casus_foederis_warnings()
+            casus_block = ('\n\n' + '\n'.join(casus_warnings)) if casus_warnings else ''
+            text_based_situation = self.board.translate_to_text() + '\n' + self.stick.translate_to_text() + casus_block
             without_suggestion_prompt = format_prompt(
                 Sequential(
                     self.profile,

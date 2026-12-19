@@ -306,6 +306,32 @@ class Board:
         else:
             text = ''
         return text
+
+    def get_casus_foederis_warnings(self):
+        """Return explicit Casus Foederis alerts when a military ally is at war and this agent has not intervened."""
+        me = self.this_agent
+        if not me or me not in self.Board:
+            return []
+        warnings = []
+        for ally in self.agents:
+            if ally == me:
+                continue
+            if self.Board.get(me, {}).get(ally) != self.m_signal:
+                continue
+            for enemy in self.agents:
+                if enemy == me or enemy == ally:
+                    continue
+                if (
+                    self.Board.get(ally, {}).get(enemy) == self.w_signal
+                    and self.Board.get(me, {}).get(enemy) != self.w_signal
+                    and self.Board.get(me, {}).get(enemy) != self.t_signal
+                ):
+                    warnings.append(
+                        f"[CASUS FOEDERIS ALERT]: Your Military Alliance partner Country {ally} is under attack / at war with Country {enemy}, "
+                        f"while Country {me} has not intervened yet. You must decide whether to honor the alliance (Declare War on Country {enemy}), "
+                        f"negotiate peace (Present Peace Agreement / Send Message), or Betray Military Alliance with Country {ally}."
+                    )
+        return warnings
     
 
 if __name__ == '__main__':
