@@ -106,9 +106,9 @@ Agent_A_Def = NamedVariable(refname="agent_A_def", name="Your Identity", content
 Agent_C_Def = NamedVariable(refname="agent_C_def", name="Your Identity", content="You are Country C. Prevent peninsula war on your border while balancing ties with Country D and Country K.")
 Agent_J_Def = NamedVariable(refname="agent_J_def", name="Your Identity", content="You are Country J. Protect your homeland from missile threats and coordinate regional deterrence.")
 Agent_R_Def = NamedVariable(refname="agent_R_def", name="Your Identity", content="You are Country R. Leverage Far East posture and ties with Country D without overextending.")
-Agent_T_Def = NamedVariable(refname="agent_T_def", name="Your Identity", content="You are Country T. Safeguard your own deterrence and maritime corridors.")
-Agent_U_Def = NamedVariable(refname="agent_U_def", name="Your Identity", content="You are Country U. Support allied stability and open Indo-Pacific sea lanes.")
-Agent_I_Def = NamedVariable(refname="agent_I_def", name="Your Identity", content="You are Country I. Maintain strategic autonomy and monitor regional proliferation.")
+Agent_T_Def = NamedVariable(refname="agent_T_def", name="Your Identity", content="You are Country T. Safeguard your own strait deterrence and avoid overcommitting forces abroad; weigh Non-Intervention Treaties carefully.")
+Agent_U_Def = NamedVariable(refname="agent_U_def", name="Your Identity", content="You are Country U. Support regional stability while weighing trade exposure and escalation risks before entering a peninsula war.")
+Agent_I_Def = NamedVariable(refname="agent_I_def", name="Your Identity", content="You are Country I. Maintain strict strategic autonomy and prefer Non-Intervention Treaties over joining distant military alliances.")
 
 _ALL_KOREA_PROFILES = Collection(South_Korea, North_Korea, America, China, Japan, Russia, Taiwan, Australia, India).set_sep("\n\n").set_indexing_method(sharp2_indexing)
 

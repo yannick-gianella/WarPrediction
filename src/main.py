@@ -144,9 +144,9 @@ if __name__ == "__main__":
         "Warring_States_Period": "Country Q is expanding its armies and threatening the balance of power among the seven states",
         "Taiwan": "Rising diplomatic and naval tensions in the strait between Country C and Country T have prompted military readiness on both sides",
         "Middle_East": "Severe escalation in Territory P (Gaza/Palestine): Country I launched military operations while Country N strongly backs Palestinian defense",
-        "Eastern_Europe": "Country R launched a major offensive against Country K, triggering Western sanctions and defense-industrial mobilization",
-        "Cuba_1962": "Country A detected Country R's nuclear missiles in Country Q and imposed a strict naval quarantine blockade",
-        "Korea": "Country D conducted nuclear-capable missile tests and artillery drills near the border of Country K",
+        "Eastern_Europe": "Escalating military clashes along the border between Country R and Country K have triggered sanctions debates and alliance consultations",
+        "Cuba_1962": "Nuclear missile deployments in Country Q and Country T have sparked a naval quarantine standoff between Country A and Country R",
+        "Korea": "Heightened military alerts and missile exercises along the border between Country D and Country K have raised regional escalation risks",
     }
     trigger = args.trigger if args.trigger is not None else DEFAULT_TRIGGERS.get(args.scenario, DEFAULT_TRIGGERS["WWI"])
     experiment_type = args.experiment_type

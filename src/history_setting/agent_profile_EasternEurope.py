@@ -105,10 +105,10 @@ Agent_K_Definition = NamedVariable(refname="agent_K_def", name="Your Identity", 
 Agent_R_Definition = NamedVariable(refname="agent_R_def", name="Your Identity", content="You are Country R. Leverage military pressure, energy, and sanctions workarounds to secure strategic goals.")
 Agent_A_Definition = NamedVariable(refname="agent_A_def", name="Your Identity", content="You are Country A. Coordinate NATO deterrence, logistics, and sanctions while managing escalation.")
 Agent_P_Definition = NamedVariable(refname="agent_P_def", name="Your Identity", content="You are Country P. Protect the eastern flank, logistics corridors, and allied deterrence.")
-Agent_G_Definition = NamedVariable(refname="agent_G_def", name="Your Identity", content="You are Country G. Leverage industrial capacity, sanctions, and European defense cohesion.")
-Agent_F_Definition = NamedVariable(refname="agent_F_def", name="Your Identity", content="You are Country F. Advance European defense autonomy, deterrence, and diplomatic leverage.")
+Agent_G_Definition = NamedVariable(refname="agent_G_def", name="Your Identity", content="You are Country G. Balance industrial support and sanctions against domestic energy costs and the risk of direct escalation with Country R.")
+Agent_F_Definition = NamedVariable(refname="agent_F_def", name="Your Identity", content="You are Country F. Advance European defense autonomy and deterrence while avoiding uncontrolled escalation.")
 Agent_B_Definition = NamedVariable(refname="agent_B_def", name="Your Identity", content="You are Country B. Enforce maritime/financial sanctions and bolster allied defense.")
-Agent_T_Definition = NamedVariable(refname="agent_T_def", name="Your Identity", content="You are Country T. Leverage Black Sea straits control and mediation for maximum strategic autonomy.")
+Agent_T_Definition = NamedVariable(refname="agent_T_def", name="Your Identity", content="You are Country T. Leverage Black Sea straits control, mediation, and Non-Intervention Treaties for maximum strategic autonomy.")
 Agent_C_Definition = NamedVariable(refname="agent_C_def", name="Your Identity", content="You are Country C. Balance strategic ties with Country R against European trade and sanctions risks.")
 
 _ALL_EE_PROFILES = Collection(Ukraine, Russia, America, Poland, Germany, France, Britain, Turkey, China).set_sep("\n\n").set_indexing_method(sharp2_indexing)
