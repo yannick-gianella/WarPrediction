@@ -149,8 +149,8 @@ if __name__ == "__main__":
     experiment_name = args.experiment_name
     logger = creating_log(experiment_type, experiment_name)
 
-    ## log the triggering event
-    logger.log('Trigger: {}\n\n'.format(trigger))
+    ## log the scenario & triggering event
+    logger.log('Scenario: {}\nTrigger: {}\n\n'.format(args.scenario, trigger))
 
     init(autoreset=True)
     inputs = {"situation": "[Situation]"}

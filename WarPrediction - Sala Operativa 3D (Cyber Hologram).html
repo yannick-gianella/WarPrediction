@@ -200,21 +200,9 @@
               WARPREDICTION <span class="text-amber-500">//</span> SALA OPERATIVA 3D
             </h1>
           </div>
-          <div class="flex items-center gap-1.5">
-            <select id="scenario-select" class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-800 text-amber-200 border border-amber-500/40 focus:outline-none cursor-pointer">
-              <option value="WWII">WWII (1939)</option>
-              <option value="WWI">WWI (1914)</option>
-              <option value="Warring_States_Period">Stati Combattenti</option>
-              <option value="Taiwan">Taiwan 2026 (9 attori)</option>
-              <option value="Middle_East">Medio Oriente (9 attori)</option>
-              <option value="Eastern_Europe">Europa Orientale (9 attori)</option>
-              <option value="Cuba_1962">Cuba 1962 (9 attori)</option>
-              <option value="Korea">Penisola Coreana (9 attori)</option>
-            </select>
-            <span id="data-source-badge" class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
-              DEMO 4G
-            </span>
-          </div>
+          <span id="data-source-badge" class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            DEMO 4G
+          </span>
         </div>
 
         <!-- Camera Presets + Import Button -->
@@ -958,6 +946,8 @@ Country D's army is mobilized. Country K's army is mobilized.`
       }
 
       function detectScenarioFromLog(rawText) {
+        const hdr = rawText.match(/^Scenario:\s*([A-Za-z0-9_]+)/im);
+        if (hdr && SCENARIO_PRESETS[hdr[1]]) return hdr[1];
         if (/\bUkraine\b|\bKyiv\b|\bPoland\b.*\bCountry K\b|\bCountry K\b.*\bCountry R\b.*\bCountry P\b/i.test(rawText)) return 'Eastern_Europe';
         if (/\bCuba\b|\bWest Germany\b|\bquarantine\b/i.test(rawText)) return 'Cuba_1962';
         if (/\bNorth Korea\b|\bPyongyang\b|\bCountry D\b/i.test(rawText)) return 'Korea';
@@ -2534,10 +2524,6 @@ Country D's army is mobilized. Country K's army is mobilized.`
             showToast(`Scenario: ${preset.label}`);
           }
         }
-
-        document.getElementById('scenario-select').addEventListener('change', (e) => {
-          switchScenario(e.target.value, true);
-        });
 
         document.getElementById('btn-load-demo').addEventListener('click', () => {
           switchScenario(currentScenarioKey, true);

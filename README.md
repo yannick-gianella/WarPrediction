@@ -61,6 +61,14 @@ Open any of the three standalone HTML files directly in your browser. Use the **
 2. **`WarPrediction - Sala Operativa 3D (Bunker Cinema).html`** — *Darkest Hour* / *Oppenheimer*-inspired subterranean concrete bunker with green enamel lamps, volumetric light cones, chalkboards, vintage radios, wooden croupier push-rods, era-specific 3D generals, and the **`1 / X / 2` Final Winner & Coalition Bar**.
 3. **`WarPrediction - Sala Operativa 3D (Cyber Hologram).html`** — Retro-futuristic *DEFCON* / *Wargames* 1980s radar command center with additive wireframe hologram generals, CRT monitors, server racks, multi-scenario vector maps, and a live rotating radar sweep.
 
+### Live Screenshots
+
+| WWII — Bunker Cinema (Day 1) | WWII — Final Coalition Outcome (`1 / X / 2`) |
+| :---: | :---: |
+| <img src="fig/screenshot_ww2_day1.jpg" alt="WWII Bunker Cinema Day 1" width="100%"> | <img src="fig/screenshot_ww2_final_ranking.jpg" alt="WWII Final Coalition Ranking" width="100%"> |
+| **WWI (1914) — Pickelhaube & Ottoman Fez** | **Middle East (2026) — Levant & Gaza Flashpoint** |
+| <img src="fig/screenshot_ww1.jpg" alt="WWI 1914 July Crisis" width="100%"> | <img src="fig/screenshot_middle_east.jpg" alt="Middle East Israel Iran Gaza" width="100%"> |
+
 ---
 
 ## QuickStart
