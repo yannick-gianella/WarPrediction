@@ -30,7 +30,7 @@
 - **Cleaned WWII Profiles**: fixed historical/numeric inaccuracies in `agent_profile_WWII.py` and removed future-outcome spoilers.
 
 ### 3. Multi-Scenario Support & Era-Adaptive Power Ranking (`src/main.py`)
-Supports **5 scenarios** (`WWI`, `WWII`, `Warring_States_Period`, **`Taiwan` 2026**, and **`Middle_East` 2026** — 9-actor Israeli-Palestinian regional crisis with `[P]` Gaza/Palestine map flashpoint) with automatic scenario default triggers (`DEFAULT_TRIGGERS`) and era-adjusted power weights (`ERA_WEIGHTS`). At the end of the simulation:
+Supports **8 scenarios** (`WWI`, `WWII`, `Warring_States_Period`, `Taiwan`, `Middle_East`, `Eastern_Europe`, `Cuba_1962`, and `Korea`) with automatic scenario default triggers (`DEFAULT_TRIGGERS`) and era-adjusted power weights (`ERA_WEIGHTS`). At the end of the simulation:
 1. **Final Stance Summary**: summarizes each nation's board state (`X` War, `0` Neutrality, `Y` Alliance).
 2. **Final Secret Vote (`X / 0 / Y`)**: each country casts an isolated secret ballot before reveal.
 3. **Final Power & Manpower Ranking**: scores every nation and coalition using scenario-specific metrics (**Army Manpower**, **Naval Tonnage**, **Population**, **Technology**, **Industry**) weighted by historical era (~300 BCE, 1914, 1939, 2026), with multipliers for **Mobilization (`×1.25`)**, **Alliances (`+15%` each)**, and **Active War Strain (`-10%` per front, min `0.5`)**.
@@ -39,7 +39,7 @@ Supports **5 scenarios** (`WWI`, `WWII`, `Warring_States_Period`, **`Taiwan` 202
 
 ## 3D War Room Visualizers
 
-Open any of the three standalone HTML files directly in your browser — switch scenarios directly from the top bar (`WWII (1939)`, `WWI (1914)`, `Stati Combattenti`, `Taiwan 2026`, `Medio Oriente`) or click **Importa Log Terminale → Carica file `.log`** (auto-detects the scenario from the log) to animate any simulation turn-by-turn:
+Open any of the three standalone HTML files directly in your browser — switch between all **8 scenarios** directly from the top bar (`WWII (1939)`, `WWI (1914)`, `Stati Combattenti`, `Taiwan 2026`, `Medio Oriente`, `Europa Orientale`, `Cuba 1962`, `Penisola Coreana`) or click **Importa Log Terminale → Carica file `.log`** (auto-detects the scenario from the log) to animate any simulation turn-by-turn:
 
 1. **`WarPrediction - Sala Operativa 3D (Focus Europa).html`** — Classic dark mahogany & brass Cabinet War Room with era-specific 3D generals (WWII/WWI peaked caps, Pickelhaube, Fez, ancient Guan coronets, modern 2026 berets with tactical comms, Slouch Hat, Turban, and distinct WWII Nationalist vs. 2026 PLA China uniforms), typical national drinks, dynamic alliance-bloc colors, animated tactical arcs, and the **`1 / X / 2` Final Winner & Coalition Bar**.
 2. **`WarPrediction - Sala Operativa 3D (Bunker Cinema).html`** — *Darkest Hour* / *Oppenheimer*-inspired subterranean concrete bunker with green enamel lamps, volumetric light cones, chalkboards, vintage radios, wooden croupier push-rods, era-specific 3D generals, and the **`1 / X / 2` Final Winner & Coalition Bar**.
@@ -63,9 +63,12 @@ WarPrediction supports **both** commercial cloud APIs and local/self-hosted open
    Any OpenAI-compatible server via `--base_url`, `--api_key`, and `--model` (defaults to Ollama on `http://localhost:11434/v1`):
    ```bash
    python -u main.py --scenario WWII --rounds 5 --model qwen2.5:14b --base_url http://localhost:11434/v1 --api_key ollama
-   # Or run the 9-actor Taiwan 2026 or Middle East 2026 scenarios (also supports WWI, Warring_States_Period):
+   # Available scenarios: WWI, WWII, Warring_States_Period, Taiwan, Middle_East, Eastern_Europe, Cuba_1962, Korea
    python -u main.py --scenario Taiwan --rounds 5 --model qwen2.5:14b --base_url http://localhost:11434/v1 --api_key ollama
    python -u main.py --scenario Middle_East --rounds 5 --model qwen2.5:14b --base_url http://localhost:11434/v1 --api_key ollama
+   python -u main.py --scenario Eastern_Europe --rounds 5 --model qwen2.5:14b --base_url http://localhost:11434/v1 --api_key ollama
+   python -u main.py --scenario Cuba_1962 --rounds 5 --model qwen2.5:14b --base_url http://localhost:11434/v1 --api_key ollama
+   python -u main.py --scenario Korea --rounds 5 --model qwen2.5:14b --base_url http://localhost:11434/v1 --api_key ollama
    ```
 2. **OpenAI API (GPT-4 / GPT-3.5):**
    Set `OPENAI_API_KEY` (or pass `--model gpt-4` / `gpt-3.5`):

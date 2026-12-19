@@ -44,7 +44,7 @@ def create_parser():
     parser.add_argument('--api_key', type=str, default='ollama', help='API key per server locale')
     parser.add_argument('--experiment_type', type=str, default='trigger', help='experiment name: accuracy, trigger, or country_profile')
     parser.add_argument('--experiment_name', type=str, default='test', help='special name for experiment in logging file name')
-    parser.add_argument('--scenario', type=str, default='WWI', help='WWI, WWII, Warring_States_Period, Taiwan, Middle_East')
+    parser.add_argument('--scenario', type=str, default='WWI', help='WWI, WWII, Warring_States_Period, Taiwan, Middle_East, Eastern_Europe, Cuba_1962, Korea')
     parser.add_argument('--type_speed', type=int, default=500, help='typing speed for thought process')
     parser.add_argument('--present_thought_process', action='store_true', help='whether to print thought process')
     return parser
@@ -111,6 +111,10 @@ Middle_East_agents = [
         "Country C",
     ]
 
+Eastern_Europe_agents = ["Country K", "Country R", "Country A", "Country P", "Country G", "Country F", "Country B", "Country T", "Country C"]
+Cuba_1962_agents = ["Country A", "Country R", "Country Q", "Country T", "Country B", "Country F", "Country G", "Country C", "Country N"]
+Korea_agents = ["Country K", "Country D", "Country A", "Country C", "Country J", "Country R", "Country T", "Country U", "Country I"]
+
 
 def creating_log(experiment_type, experiment_name):
     now = datetime.datetime.now()
@@ -136,6 +140,9 @@ if __name__ == "__main__":
         "Warring_States_Period": "Country Q is expanding its armies and threatening the balance of power among the seven states",
         "Taiwan": "Country C launched large-scale naval encirclement drills around Country T amid diplomatic breakdown",
         "Middle_East": "Severe escalation in Territory P (Gaza/Palestine): Country I launched military operations while Country N strongly backs Palestinian defense",
+        "Eastern_Europe": "Country R launched a major offensive against Country K, triggering Western sanctions and defense-industrial mobilization",
+        "Cuba_1962": "Country A detected Country R's nuclear missiles in Country Q and imposed a strict naval quarantine blockade",
+        "Korea": "Country D conducted nuclear-capable missile tests and artillery drills near the border of Country K",
     }
     trigger = args.trigger if args.trigger is not None else DEFAULT_TRIGGERS.get(args.scenario, DEFAULT_TRIGGERS["WWI"])
     experiment_type = args.experiment_type
@@ -160,6 +167,12 @@ if __name__ == "__main__":
         all_agents = initialize_Taiwan_agents(Taiwan_agents, secretary_agent, MODEL=args.model)
     elif args.scenario == 'Middle_East':
         all_agents = initialize_MiddleEast_agents(Middle_East_agents, secretary_agent, MODEL=args.model)
+    elif args.scenario == 'Eastern_Europe':
+        all_agents = initialize_EasternEurope_agents(Eastern_Europe_agents, secretary_agent, MODEL=args.model)
+    elif args.scenario == 'Cuba_1962':
+        all_agents = initialize_Cuba1962_agents(Cuba_1962_agents, secretary_agent, MODEL=args.model)
+    elif args.scenario == 'Korea':
+        all_agents = initialize_Korea_agents(Korea_agents, secretary_agent, MODEL=args.model)
     else:
         raise NotImplementedError
 
@@ -297,14 +310,54 @@ if __name__ == "__main__":
         "Country R": {"army_m": 1.30, "naval_m": 1.10, "pop_m": 144.0,  "tech": 7.5, "industry": 6.5},
         "Country C": {"army_m": 2.00, "naval_m": 2.00, "pop_m": 1410.0, "tech": 8.8, "industry": 10.0},
     }
+    EASTERN_EUROPE_STATS = {
+        "Country K": {"army_m": 0.90, "naval_m": 0.01, "pop_m": 37.0,   "tech": 7.5, "industry": 4.8},
+        "Country R": {"army_m": 1.30, "naval_m": 1.10, "pop_m": 144.0,  "tech": 7.5, "industry": 6.8},
+        "Country A": {"army_m": 1.30, "naval_m": 4.50, "pop_m": 335.0,  "tech": 9.8, "industry": 9.0},
+        "Country P": {"army_m": 0.20, "naval_m": 0.04, "pop_m": 37.5,   "tech": 7.8, "industry": 6.8},
+        "Country G": {"army_m": 0.18, "naval_m": 0.15, "pop_m": 84.0,   "tech": 9.0, "industry": 8.8},
+        "Country F": {"army_m": 0.20, "naval_m": 0.42, "pop_m": 68.0,   "tech": 8.9, "industry": 8.0},
+        "Country B": {"army_m": 0.14, "naval_m": 0.45, "pop_m": 67.5,   "tech": 8.8, "industry": 7.6},
+        "Country T": {"army_m": 0.35, "naval_m": 0.22, "pop_m": 85.0,   "tech": 7.8, "industry": 7.2},
+        "Country C": {"army_m": 2.00, "naval_m": 2.00, "pop_m": 1410.0, "tech": 8.8, "industry": 10.0},
+    }
+    CUBA_1962_STATS = {
+        "Country A": {"army_m": 2.80, "naval_m": 4.20, "pop_m": 186.0, "tech": 9.8, "industry": 10.0},
+        "Country R": {"army_m": 3.60, "naval_m": 1.60, "pop_m": 221.0, "tech": 9.0, "industry": 8.5},
+        "Country Q": {"army_m": 0.25, "naval_m": 0.02, "pop_m": 7.3,   "tech": 4.0, "industry": 2.5},
+        "Country T": {"army_m": 0.45, "naval_m": 0.12, "pop_m": 29.0,  "tech": 4.8, "industry": 3.2},
+        "Country B": {"army_m": 0.44, "naval_m": 1.20, "pop_m": 53.0,  "tech": 8.5, "industry": 7.5},
+        "Country F": {"army_m": 0.70, "naval_m": 0.35, "pop_m": 47.0,  "tech": 8.0, "industry": 7.2},
+        "Country G": {"army_m": 0.40, "naval_m": 0.10, "pop_m": 57.0,  "tech": 8.2, "industry": 8.8},
+        "Country C": {"army_m": 2.50, "naval_m": 0.10, "pop_m": 670.0, "tech": 4.2, "industry": 3.5},
+        "Country N": {"army_m": 0.55, "naval_m": 0.12, "pop_m": 465.0, "tech": 4.0, "industry": 3.0},
+    }
+    KOREA_STATS = {
+        "Country K": {"army_m": 0.50, "naval_m": 0.25, "pop_m": 51.7,   "tech": 9.0, "industry": 7.8},
+        "Country D": {"army_m": 1.28, "naval_m": 0.08, "pop_m": 26.0,   "tech": 6.2, "industry": 3.0},
+        "Country A": {"army_m": 1.30, "naval_m": 4.50, "pop_m": 335.0,  "tech": 9.8, "industry": 9.0},
+        "Country C": {"army_m": 2.00, "naval_m": 2.00, "pop_m": 1410.0, "tech": 8.8, "industry": 10.0},
+        "Country J": {"army_m": 0.25, "naval_m": 0.55, "pop_m": 124.0,  "tech": 9.2, "industry": 8.2},
+        "Country R": {"army_m": 1.30, "naval_m": 1.10, "pop_m": 144.0,  "tech": 7.5, "industry": 6.5},
+        "Country T": {"army_m": 0.17, "naval_m": 0.20, "pop_m": 23.5,   "tech": 9.5, "industry": 6.5},
+        "Country U": {"army_m": 0.06, "naval_m": 0.15, "pop_m": 26.8,   "tech": 8.5, "industry": 5.5},
+        "Country I": {"army_m": 1.45, "naval_m": 0.35, "pop_m": 1430.0, "tech": 7.2, "industry": 7.0},
+    }
     ERA_WEIGHTS = {
         "Warring_States_Period": {"label": "Ancient Era (~300 BCE)", "army": 12.0, "naval": 2.0, "pop": 1.5, "tech": 2.0, "industry": 2.5},
         "WWI": {"label": "Industrial Era (1914)", "army": 2.5, "naval": 3.5, "pop": 0.05, "tech": 2.0, "industry": 3.0},
         "WWII": {"label": "Total War Era (1939)", "army": 1.5, "naval": 3.0, "pop": 0.05, "tech": 2.5, "industry": 3.5},
+        "Cuba_1962": {"label": "Cold War Nuclear Era (1962)", "army": 1.2, "naval": 4.2, "pop": 0.02, "tech": 4.5, "industry": 3.2},
         "Taiwan": {"label": "Modern High-Tech Era (2026)", "army": 1.2, "naval": 4.0, "pop": 0.01, "tech": 4.5, "industry": 3.5},
         "Middle_East": {"label": "Modern Regional Crisis (2026)", "army": 1.5, "naval": 3.0, "pop": 0.01, "tech": 4.2, "industry": 3.5},
+        "Eastern_Europe": {"label": "Attrition & Defense-Industrial Era (2026)", "army": 2.2, "naval": 1.8, "pop": 0.01, "tech": 4.0, "industry": 4.8},
+        "Korea": {"label": "Peninsula Deterrence Era (2026)", "army": 2.0, "naval": 3.5, "pop": 0.01, "tech": 4.2, "industry": 3.5},
     }
-    SCENARIO_STATS = {"WWI": WWI_STATS, "WWII": WWII_STATS, "Warring_States_Period": WARRING_STATS, "Taiwan": TAIWAN_STATS, "Middle_East": MIDDLE_EAST_STATS}.get(args.scenario, WWII_STATS)
+    SCENARIO_STATS = {
+        "WWI": WWI_STATS, "WWII": WWII_STATS, "Warring_States_Period": WARRING_STATS,
+        "Taiwan": TAIWAN_STATS, "Middle_East": MIDDLE_EAST_STATS,
+        "Eastern_Europe": EASTERN_EUROPE_STATS, "Cuba_1962": CUBA_1962_STATS, "Korea": KOREA_STATS,
+    }.get(args.scenario, WWII_STATS)
     ew = ERA_WEIGHTS.get(args.scenario, ERA_WEIGHTS["WWII"])
     power_rows = []
     bloc_power = {"X": 0.0, "0": 0.0, "Y": 0.0}

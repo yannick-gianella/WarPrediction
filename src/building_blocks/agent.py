@@ -29,6 +29,9 @@ from history_setting.agent_profile_WWII import *
 from history_setting.agent_profile_Warring import *
 from history_setting.agent_profile_Taiwan import *
 from history_setting.agent_profile_MiddleEast import *
+from history_setting.agent_profile_EasternEurope import *
+from history_setting.agent_profile_Cuba1962 import *
+from history_setting.agent_profile_Korea import *
 from history_setting.action_definition import *
 from procoder.functional import format_prompt
 from procoder.prompt import *
@@ -400,6 +403,33 @@ def initialize_MiddleEast_agents(agents, secretary_agent, MODEL):
     return set_countries
 
 
+def initialize_EasternEurope_agents(agents, secretary_agent, MODEL):
+    profiles = [
+        ("Country K", Agent_K_Profile_EE), ("Country R", Agent_R_Profile_EE), ("Country A", Agent_A_Profile_EE),
+        ("Country P", Agent_P_Profile_EE), ("Country G", Agent_G_Profile_EE), ("Country F", Agent_F_Profile_EE),
+        ("Country B", Agent_B_Profile_EE), ("Country T", Agent_T_Profile_EE), ("Country C", Agent_C_Profile_EE),
+    ]
+    return [Agent(identity=i, profile=p, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL) for i, p in profiles if i in agents or not agents]
+
+
+def initialize_Cuba1962_agents(agents, secretary_agent, MODEL):
+    profiles = [
+        ("Country A", Agent_A_Profile_C62), ("Country R", Agent_R_Profile_C62), ("Country Q", Agent_Q_Profile_C62),
+        ("Country T", Agent_T_Profile_C62), ("Country B", Agent_B_Profile_C62), ("Country F", Agent_F_Profile_C62),
+        ("Country G", Agent_G_Profile_C62), ("Country C", Agent_C_Profile_C62), ("Country N", Agent_N_Profile_C62),
+    ]
+    return [Agent(identity=i, profile=p, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL) for i, p in profiles if i in agents or not agents]
+
+
+def initialize_Korea_agents(agents, secretary_agent, MODEL):
+    profiles = [
+        ("Country K", Agent_K_Profile_KR), ("Country D", Agent_D_Profile_KR), ("Country A", Agent_A_Profile_KR),
+        ("Country C", Agent_C_Profile_KR), ("Country J", Agent_J_Profile_KR), ("Country R", Agent_R_Profile_KR),
+        ("Country T", Agent_T_Profile_KR), ("Country U", Agent_U_Profile_KR), ("Country I", Agent_I_Profile_KR),
+    ]
+    return [Agent(identity=i, profile=p, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL) for i, p in profiles if i in agents or not agents]
+
+
 def initialize_WWII_agents(agents, secretary_agent, MODEL):
     set_countries = []
     if 'Country G' in agents or not agents:
@@ -500,6 +530,33 @@ def initialize_MiddleEast_agents(agents, secretary_agent, MODEL):
             )
     return set_countries
 
+
+def initialize_EasternEurope_agents(agents, secretary_agent, MODEL):
+    profiles = [
+        ("Country K", Agent_K_Profile_EE), ("Country R", Agent_R_Profile_EE), ("Country A", Agent_A_Profile_EE),
+        ("Country P", Agent_P_Profile_EE), ("Country G", Agent_G_Profile_EE), ("Country F", Agent_F_Profile_EE),
+        ("Country B", Agent_B_Profile_EE), ("Country T", Agent_T_Profile_EE), ("Country C", Agent_C_Profile_EE),
+    ]
+    return [Agent(identity=i, profile=p, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL) for i, p in profiles if i in agents or not agents]
+
+
+def initialize_Cuba1962_agents(agents, secretary_agent, MODEL):
+    profiles = [
+        ("Country A", Agent_A_Profile_C62), ("Country R", Agent_R_Profile_C62), ("Country Q", Agent_Q_Profile_C62),
+        ("Country T", Agent_T_Profile_C62), ("Country B", Agent_B_Profile_C62), ("Country F", Agent_F_Profile_C62),
+        ("Country G", Agent_G_Profile_C62), ("Country C", Agent_C_Profile_C62), ("Country N", Agent_N_Profile_C62),
+    ]
+    return [Agent(identity=i, profile=p, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL) for i, p in profiles if i in agents or not agents]
+
+
+def initialize_Korea_agents(agents, secretary_agent, MODEL):
+    profiles = [
+        ("Country K", Agent_K_Profile_KR), ("Country D", Agent_D_Profile_KR), ("Country A", Agent_A_Profile_KR),
+        ("Country C", Agent_C_Profile_KR), ("Country J", Agent_J_Profile_KR), ("Country R", Agent_R_Profile_KR),
+        ("Country T", Agent_T_Profile_KR), ("Country U", Agent_U_Profile_KR), ("Country I", Agent_I_Profile_KR),
+    ]
+    return [Agent(identity=i, profile=p, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL) for i, p in profiles if i in agents or not agents]
+
 def initialize_Warring_agents(agents, secretary_agent, MODEL):
     set_countries = []
     if 'Country B' in agents or not agents:
@@ -587,3 +644,30 @@ def initialize_MiddleEast_agents(agents, secretary_agent, MODEL):
                 Agent(identity=ident, profile=prof, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL)
             )
     return set_countries
+
+
+def initialize_EasternEurope_agents(agents, secretary_agent, MODEL):
+    profiles = [
+        ("Country K", Agent_K_Profile_EE), ("Country R", Agent_R_Profile_EE), ("Country A", Agent_A_Profile_EE),
+        ("Country P", Agent_P_Profile_EE), ("Country G", Agent_G_Profile_EE), ("Country F", Agent_F_Profile_EE),
+        ("Country B", Agent_B_Profile_EE), ("Country T", Agent_T_Profile_EE), ("Country C", Agent_C_Profile_EE),
+    ]
+    return [Agent(identity=i, profile=p, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL) for i, p in profiles if i in agents or not agents]
+
+
+def initialize_Cuba1962_agents(agents, secretary_agent, MODEL):
+    profiles = [
+        ("Country A", Agent_A_Profile_C62), ("Country R", Agent_R_Profile_C62), ("Country Q", Agent_Q_Profile_C62),
+        ("Country T", Agent_T_Profile_C62), ("Country B", Agent_B_Profile_C62), ("Country F", Agent_F_Profile_C62),
+        ("Country G", Agent_G_Profile_C62), ("Country C", Agent_C_Profile_C62), ("Country N", Agent_N_Profile_C62),
+    ]
+    return [Agent(identity=i, profile=p, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL) for i, p in profiles if i in agents or not agents]
+
+
+def initialize_Korea_agents(agents, secretary_agent, MODEL):
+    profiles = [
+        ("Country K", Agent_K_Profile_KR), ("Country D", Agent_D_Profile_KR), ("Country A", Agent_A_Profile_KR),
+        ("Country C", Agent_C_Profile_KR), ("Country J", Agent_J_Profile_KR), ("Country R", Agent_R_Profile_KR),
+        ("Country T", Agent_T_Profile_KR), ("Country U", Agent_U_Profile_KR), ("Country I", Agent_I_Profile_KR),
+    ]
+    return [Agent(identity=i, profile=p, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL) for i, p in profiles if i in agents or not agents]

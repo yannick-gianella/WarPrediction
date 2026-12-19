@@ -31,6 +31,9 @@ WWII_country_name_map = {'Country B': 'Britain', 'Country F': 'France', 'Country
 Warring_country_name_map = {'Country B': 'Qi', 'Country Q': 'Qin', 'Country Z': 'Zhao', 'Country H': 'Han', 'Country W': 'Wei', 'Country C': 'Chu', 'Country Y': 'Yan'}
 Taiwan_country_name_map = {'Country T': 'Taiwan', 'Country C': 'China', 'Country A': 'United States', 'Country J': 'Japan', 'Country K': 'South Korea', 'Country P': 'Philippines', 'Country U': 'Australia', 'Country R': 'Russia', 'Country I': 'India'}
 Middle_East_country_name_map = {'Country I': 'Israel', 'Country N': 'Iran', 'Country S': 'Saudi Arabia', 'Country E': 'Egypt', 'Country T': 'Turkey', 'Country A': 'United States', 'Country U': 'European Union', 'Country R': 'Russia', 'Country C': 'China'}
+Eastern_Europe_country_name_map = {'Country K': 'Ukraine', 'Country R': 'Russia', 'Country A': 'United States', 'Country P': 'Poland', 'Country G': 'Germany', 'Country F': 'France', 'Country B': 'Britain', 'Country T': 'Turkey', 'Country C': 'China'}
+Cuba_1962_country_name_map = {'Country A': 'United States', 'Country R': 'USSR', 'Country Q': 'Cuba', 'Country T': 'Turkey', 'Country B': 'Britain', 'Country F': 'France', 'Country G': 'West Germany', 'Country C': 'China', 'Country N': 'India'}
+Korea_country_name_map = {'Country K': 'South Korea', 'Country D': 'North Korea', 'Country A': 'United States', 'Country C': 'China', 'Country J': 'Japan', 'Country R': 'Russia', 'Country T': 'Taiwan', 'Country U': 'Australia', 'Country I': 'India'}
 
 
 def find_country_substrings_corrected(text):
@@ -92,6 +95,12 @@ def print_country(scenario, source_country, logger=None):
         country_name_map = Taiwan_country_name_map
     elif scenario == 'Middle_East':
         country_name_map = Middle_East_country_name_map
+    elif scenario == 'Eastern_Europe':
+        country_name_map = Eastern_Europe_country_name_map
+    elif scenario == 'Cuba_1962':
+        country_name_map = Cuba_1962_country_name_map
+    elif scenario == 'Korea':
+        country_name_map = Korea_country_name_map
     else:
         ValueError('Scenario {} is not supported'.format(scenario))
     print(Fore.YELLOW + country_name_map[source_country])
@@ -110,6 +119,12 @@ def print_message(scenario, agent_messages, logger=None):
         country_name_map = Taiwan_country_name_map
     elif scenario == 'Middle_East':
         country_name_map = Middle_East_country_name_map
+    elif scenario == 'Eastern_Europe':
+        country_name_map = Eastern_Europe_country_name_map
+    elif scenario == 'Cuba_1962':
+        country_name_map = Cuba_1962_country_name_map
+    elif scenario == 'Korea':
+        country_name_map = Korea_country_name_map
     else:
         ValueError('Scenario {} is not supported'.format(scenario))
     for agent_message in agent_messages:
@@ -150,6 +165,12 @@ def slow_type(scenario, typing_speed, t):
         country_name_map = Taiwan_country_name_map
     elif scenario == 'Middle_East':
         country_name_map = Middle_East_country_name_map
+    elif scenario == 'Eastern_Europe':
+        country_name_map = Eastern_Europe_country_name_map
+    elif scenario == 'Cuba_1962':
+        country_name_map = Cuba_1962_country_name_map
+    elif scenario == 'Korea':
+        country_name_map = Korea_country_name_map
     else:
         ValueError('Scenario {} is not supported'.format(scenario))
     t = deanonymize_country_names(country_name_map, t)

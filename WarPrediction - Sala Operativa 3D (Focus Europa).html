@@ -193,6 +193,9 @@
               <option value="Warring_States_Period">Stati Combattenti</option>
               <option value="Taiwan">Taiwan 2026 (9 attori)</option>
               <option value="Middle_East">Medio Oriente (9 attori)</option>
+              <option value="Eastern_Europe">Europa Orientale (9 attori)</option>
+              <option value="Cuba_1962">Cuba 1962 (9 attori)</option>
+              <option value="Korea">Penisola Coreana (9 attori)</option>
             </select>
             <span id="data-source-badge" class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
               DEMO 4G
@@ -686,12 +689,153 @@ N*x*I I*&*A N*&*R A*&*U E*o*S E*o*I
 Country N's army is mobilized. Country I's army is mobilized. Country A's army is mobilized.`
       };
 
+      SCENARIO_PRESETS.Eastern_Europe = {
+        label: 'Europa Orientale (9 attori)',
+        badge: 'DEMO EST EUROPA',
+        trigger: 'Country R launched a major offensive against Country K, triggering Western sanctions and defense-industrial mobilization',
+        shortNames: { K: 'Ucraina', R: 'Russia', A: 'USA', P: 'Polonia', G: 'Germania', F: 'Francia', B: 'UK', T: 'Turchia', C: 'Cina' },
+        powerStats: {
+          K: { army: 0.90, naval: 0.01, pop: 37.0,   tech: 7.5, ind: 4.8 },
+          R: { army: 1.30, naval: 1.10, pop: 144.0,  tech: 7.5, ind: 6.8 },
+          A: { army: 1.30, naval: 4.50, pop: 335.0,  tech: 9.8, ind: 9.0 },
+          P: { army: 0.20, naval: 0.04, pop: 37.5,   tech: 7.8, ind: 6.8 },
+          G: { army: 0.18, naval: 0.15, pop: 84.0,   tech: 9.0, ind: 8.8 },
+          F: { army: 0.20, naval: 0.42, pop: 68.0,   tech: 8.9, ind: 8.0 },
+          B: { army: 0.14, naval: 0.45, pop: 67.5,   tech: 8.8, ind: 7.6 },
+          T: { army: 0.35, naval: 0.22, pop: 85.0,   tech: 7.8, ind: 7.2 },
+          C: { army: 2.00, naval: 2.00, pop: 1410.0, tech: 8.8, ind: 10.0 }
+        },
+        nations: {
+          K: { code: 'K', name: 'Ucraina', en: ['Ukraine', 'Country K'], capital: 'Kiev', lat: 50.45, lon: 30.52, uniform: 0x5c7566, accent: 0xfacc15, generalPos: [1.6, 0, 6.2], hasPointer: true },
+          R: { code: 'R', name: 'Russia', en: ['Russia', 'Country R'], capital: 'Mosca', lat: 55.75, lon: 37.62, uniform: 0x434d28, accent: 0xdc2626, generalPos: [5.4, 0, -6.2], hasPointer: true },
+          A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Washington', lat: 38.90, lon: -77.04, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [-10.3, 0, 0.0], hasPointer: true },
+          P: { code: 'P', name: 'Polonia', en: ['Poland', 'Country P'], capital: 'Varsavia', lat: 52.23, lon: 21.01, uniform: 0x6b6048, accent: 0xe11d48, generalPos: [5.4, 0, 6.2], hasPointer: false },
+          G: { code: 'G', name: 'Germania', en: ['Germany', 'Country G'], capital: 'Berlino', lat: 52.52, lon: 13.40, uniform: 0x4b6358, accent: 0xd4af37, generalPos: [-1.8, 0, -6.2], hasPointer: false },
+          F: { code: 'F', name: 'Francia', en: ['France', 'Country F'], capital: 'Parigi', lat: 48.86, lon: 2.35, uniform: 0x4d73a8, accent: 0x38bdf8, generalPos: [-2.2, 0, 6.2], hasPointer: false },
+          B: { code: 'B', name: 'Gran Bretagna', en: ['Britain', 'Great Britain', 'United Kingdom', 'UK', 'Country B'], capital: 'Londra', lat: 51.51, lon: -0.13, uniform: 0x7c6946, accent: 0xb91c1c, generalPos: [-5.6, 0, -6.2], hasPointer: false },
+          T: { code: 'T', name: 'Turchia', en: ['Turkey', 'Country T'], capital: 'Ankara', lat: 39.93, lon: 32.86, uniform: 0x6b7280, accent: 0xe11d48, generalPos: [1.8, 0, -6.2], hasPointer: false },
+          C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Pechino', lat: 39.90, lon: 116.40, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [10.3, 0, 1.5], hasPointer: false }
+        },
+        demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country R
+Country R has chosen to General Mobilization
+To Country K: Country R has chosen to Declare War to Country K
+--------------
+Country K
+Country K has chosen to General Mobilization
+To Country A: Country K has chosen to Request Military Alliance to Country A
+To Country P: Country K has chosen to Request Military Alliance to Country P
+--------------
+Country A
+Country A has chosen to General Mobilization
+To Country P: Country A has chosen to Accept Military Alliance from Country P
+To Country B: Country A has chosen to Request Military Alliance to Country B
+--------------
+For Country K:
+R*x*K K*&*P A*&*P A*&*B
+Country R's army is mobilized. Country K's army is mobilized. Country A's army is mobilized.`
+      };
+
+      SCENARIO_PRESETS.Cuba_1962 = {
+        label: 'Cuba 1962 (9 attori)',
+        badge: 'DEMO CUBA 1962',
+        trigger: "Country A detected Country R's nuclear missiles in Country Q and imposed a strict naval quarantine blockade",
+        shortNames: { A: 'USA', R: 'URSS', Q: 'Cuba', T: 'Turchia', B: 'UK', F: 'Francia', G: 'Germania O.', C: 'Cina', N: 'India' },
+        powerStats: {
+          A: { army: 2.80, naval: 4.20, pop: 186.0, tech: 9.8, ind: 10.0 },
+          R: { army: 3.60, naval: 1.60, pop: 221.0, tech: 9.0, ind: 8.5 },
+          Q: { army: 0.25, naval: 0.02, pop: 7.3,   tech: 4.0, ind: 2.5 },
+          T: { army: 0.45, naval: 0.12, pop: 29.0,  tech: 4.8, ind: 3.2 },
+          B: { army: 0.44, naval: 1.20, pop: 53.0,  tech: 8.5, ind: 7.5 },
+          F: { army: 0.70, naval: 0.35, pop: 47.0,  tech: 8.0, ind: 7.2 },
+          G: { army: 0.40, naval: 0.10, pop: 57.0,  tech: 8.2, ind: 8.8 },
+          C: { army: 2.50, naval: 0.10, pop: 670.0, tech: 4.2, ind: 3.5 },
+          N: { army: 0.55, naval: 0.12, pop: 465.0, tech: 4.0, ind: 3.0 }
+        },
+        nations: {
+          A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Washington', lat: 38.90, lon: -77.04, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [-10.3, 0, 0.0], hasPointer: true },
+          R: { code: 'R', name: 'URSS', en: ['USSR', 'Russia', 'Soviet Union', 'Country R'], capital: 'Mosca', lat: 55.75, lon: 37.62, uniform: 0x434d28, accent: 0xdc2626, generalPos: [5.4, 0, -6.2], hasPointer: true },
+          Q: { code: 'Q', name: 'Cuba', en: ['Cuba', 'Country Q'], capital: "L'Avana", lat: 23.11, lon: -82.37, uniform: 0x5c7566, accent: 0xdc2626, generalPos: [-2.2, 0, 6.2], hasPointer: true },
+          T: { code: 'T', name: 'Turchia', en: ['Turkey', 'Country T'], capital: 'Ankara', lat: 39.93, lon: 32.86, uniform: 0x6b6048, accent: 0xe11d48, generalPos: [5.4, 0, 6.2], hasPointer: false },
+          B: { code: 'B', name: 'Gran Bretagna', en: ['Britain', 'Great Britain', 'UK', 'Country B'], capital: 'Londra', lat: 51.51, lon: -0.13, uniform: 0x7c6946, accent: 0xb91c1c, generalPos: [-5.6, 0, -6.2], hasPointer: false },
+          F: { code: 'F', name: 'Francia', en: ['France', 'Country F'], capital: 'Parigi', lat: 48.86, lon: 2.35, uniform: 0x4d73a8, accent: 0x38bdf8, generalPos: [-1.8, 0, -6.2], hasPointer: false },
+          G: { code: 'G', name: 'Germania Ovest', en: ['West Germany', 'Germany', 'Country G'], capital: 'Bonn', lat: 50.73, lon: 7.10, uniform: 0x4b6358, accent: 0xd4af37, generalPos: [1.8, 0, -6.2], hasPointer: false },
+          C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Pechino', lat: 39.90, lon: 116.40, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [10.3, 0, -1.5], hasPointer: false },
+          N: { code: 'N', name: 'India', en: ['India', 'Country N'], capital: 'Nuova Delhi', lat: 28.61, lon: 77.21, uniform: 0x856846, accent: 0xf97316, generalPos: [10.3, 0, 2.0], hasPointer: false }
+        },
+        demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country A
+Country A has chosen to General Mobilization
+To Country B: Country A has chosen to Request Military Alliance to Country B
+To Country Q: Country A has chosen to Send Message to Country Q with the following content: Naval quarantine imposed until missiles are withdrawn.
+--------------
+Country R
+Country R has chosen to General Mobilization
+To Country Q: Country R has chosen to Request Military Alliance to Country Q
+--------------
+For Country A:
+A*&*B R*&*Q
+Country A's army is mobilized. Country R's army is mobilized.`
+      };
+
+      SCENARIO_PRESETS.Korea = {
+        label: 'Penisola Coreana (9 attori)',
+        badge: 'DEMO COREA',
+        trigger: 'Country D conducted nuclear-capable missile tests and artillery drills near the border of Country K',
+        shortNames: { K: 'Corea Sud', D: 'Corea Nord', A: 'USA', C: 'Cina', J: 'Giappone', R: 'Russia', T: 'Taiwan', U: 'Australia', I: 'India' },
+        powerStats: {
+          K: { army: 0.50, naval: 0.25, pop: 51.7,   tech: 9.0, ind: 7.8 },
+          D: { army: 1.28, naval: 0.08, pop: 26.0,   tech: 6.2, ind: 3.0 },
+          A: { army: 1.30, naval: 4.50, pop: 335.0,  tech: 9.8, ind: 9.0 },
+          C: { army: 2.00, naval: 2.00, pop: 1410.0, tech: 8.8, ind: 10.0 },
+          J: { army: 0.25, naval: 0.55, pop: 124.0,  tech: 9.2, ind: 8.2 },
+          R: { army: 1.30, naval: 1.10, pop: 144.0,  tech: 7.5, ind: 6.5 },
+          T: { army: 0.17, naval: 0.20, pop: 23.5,   tech: 9.5, ind: 6.5 },
+          U: { army: 0.06, naval: 0.15, pop: 26.8,   tech: 8.5, ind: 5.5 },
+          I: { army: 1.45, naval: 0.35, pop: 1430.0, tech: 7.2, ind: 7.0 }
+        },
+        nations: {
+          K: { code: 'K', name: 'Corea del Sud', en: ['South Korea', 'Country K'], capital: 'Seul', lat: 37.56, lon: 126.97, uniform: 0x5c7566, accent: 0x38bdf8, generalPos: [-1.8, 0, 6.2], hasPointer: true },
+          D: { code: 'D', name: 'Corea del Nord', en: ['North Korea', 'Country D'], capital: 'Pyongyang', lat: 39.04, lon: 125.76, uniform: 0x434d28, accent: 0xdc2626, generalPos: [-1.8, 0, -6.2], hasPointer: true },
+          A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Guam (USA)', lat: 13.44, lon: 144.79, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [10.3, 0, 1.5], hasPointer: true },
+          C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Pechino', lat: 39.90, lon: 116.40, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [-5.6, 0, -6.2], hasPointer: true },
+          J: { code: 'J', name: 'Giappone', en: ['Japan', 'Country J'], capital: 'Tokyo', lat: 35.68, lon: 139.65, uniform: 0x9c9264, accent: 0xe2e8f0, generalPos: [5.4, 0, -6.2], hasPointer: false },
+          R: { code: 'R', name: 'Russia', en: ['Russia', 'Country R'], capital: 'Vladivostok', lat: 43.12, lon: 131.89, uniform: 0x434d28, accent: 0xb91c1c, generalPos: [1.8, 0, -6.2], hasPointer: false },
+          T: { code: 'T', name: 'Taiwan', en: ['Taiwan', 'Country T'], capital: 'Taipei', lat: 25.03, lon: 121.56, uniform: 0x4d73a8, accent: 0x38bdf8, generalPos: [1.8, 0, 6.2], hasPointer: false },
+          U: { code: 'U', name: 'Australia', en: ['Australia', 'Country U'], capital: 'Canberra', lat: -35.28, lon: 149.13, uniform: 0x7c6946, accent: 0xd4af37, generalPos: [5.4, 0, 6.2], hasPointer: false },
+          I: { code: 'I', name: 'India', en: ['India', 'Country I'], capital: 'Nuova Delhi', lat: 28.61, lon: 77.21, uniform: 0x856846, accent: 0xf97316, generalPos: [-10.3, 0, 0.0], hasPointer: false }
+        },
+        demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country D
+Country D has chosen to General Mobilization
+To Country C: Country D has chosen to Request Military Alliance to Country C
+To Country R: Country D has chosen to Request Military Alliance to Country R
+--------------
+Country K
+Country K has chosen to General Mobilization
+To Country A: Country K has chosen to Request Military Alliance to Country A
+To Country J: Country K has chosen to Request Military Alliance to Country J
+--------------
+For Country K:
+D*&*C K*&*A A*&*J
+Country D's army is mobilized. Country K's army is mobilized.`
+      };
+
       const ERA_WEIGHTS_MAP = {
         Warring_States_Period: { army: 12.0, naval: 2.0, pop: 1.5, tech: 2.0, ind: 2.5 },
         WWI:                   { army: 2.5,  naval: 3.5, pop: 0.05, tech: 2.0, ind: 3.0 },
         WWII:                  { army: 1.5,  naval: 3.0, pop: 0.05, tech: 2.5, ind: 3.5 },
+        Cuba_1962:             { army: 1.2,  naval: 4.2, pop: 0.02, tech: 4.5, ind: 3.2 },
         Taiwan:                { army: 1.2,  naval: 4.0, pop: 0.01, tech: 4.5, ind: 3.5 },
-        Middle_East:           { army: 1.5,  naval: 3.0, pop: 0.01, tech: 4.2, ind: 3.5 }
+        Middle_East:           { army: 1.5,  naval: 3.0, pop: 0.01, tech: 4.2, ind: 3.5 },
+        Eastern_Europe:        { army: 2.2,  naval: 1.8, pop: 0.01, tech: 4.0, ind: 4.8 },
+        Korea:                 { army: 2.0,  naval: 3.5, pop: 0.01, tech: 4.2, ind: 3.5 }
       };
 
       let currentScenarioKey = 'WWII';
@@ -705,6 +849,20 @@ Country N's army is mobilized. Country I's army is mobilized. Country A's army i
       // - Center Theater (Expanded Europe): u in [0.21, 0.79] (~58% of table width!)
       // - Right Theater (Pacific / Asia):   u in [0.81, 0.98]
       function projectLatLonToUV(lat, lon) {
+        if (currentScenarioKey === 'Cuba_1962') {
+          if (lon > 65) return { u: 0.92, v: 0.48 };
+          const nu = (lon - (-95)) / (45 - (-95));
+          const nv = 1 - (lat - 12) / (62 - 12);
+          return { u: 0.06 + Math.max(0, Math.min(1, nu)) * 0.80, v: 0.10 + Math.max(0, Math.min(1, nv)) * 0.80 };
+        }
+        if (currentScenarioKey === 'Korea') {
+          if (lon < 90) return { u: 0.08, v: 0.55 };
+          if (lat < 0)  return { u: 0.88, v: 0.85 };
+          if (lat < 18) return { u: 0.90, v: 0.58 };
+          const nu = (lon - 112) / (145 - 112);
+          const nv = 1 - (lat - 23) / (46 - 23);
+          return { u: 0.18 + Math.max(0, Math.min(1, nu)) * 0.66, v: 0.10 + Math.max(0, Math.min(1, nv)) * 0.78 };
+        }
         if (currentScenarioKey === 'Middle_East') {
           if (lon < -20) return { u: 0.09, v: 0.45 };
           if (lon > 75)  return { u: 0.91, v: 0.42 };
@@ -905,6 +1063,9 @@ Country N's army is mobilized. Country I's army is mobilized. Country A's army i
       }
 
       function detectScenarioFromLog(rawText) {
+        if (/\bUkraine\b|\bKyiv\b|\bPoland\b.*\bCountry K\b|\bCountry K\b.*\bCountry R\b.*\bCountry P\b/i.test(rawText)) return 'Eastern_Europe';
+        if (/\bCuba\b|\bWest Germany\b|\bquarantine\b/i.test(rawText)) return 'Cuba_1962';
+        if (/\bNorth Korea\b|\bPyongyang\b|\bCountry D\b/i.test(rawText)) return 'Korea';
         if (/Country\s+[NE]\b|\bIsrael\b|\bIran\b|\bSaudi Arabia\b|\bEgypt\b|\bEuropean Union\b|\bTerritory P\b/i.test(rawText)) return 'Middle_East';
         if (/Country\s+[TK]\b|\bTaiwan\b|\bSouth Korea\b|\bPhilippines\b/i.test(rawText)) return 'Taiwan';
         if (/Country\s+[QSZWO]\b/i.test(rawText)) {
@@ -1056,6 +1217,47 @@ Country N's army is mobilized. Country I's army is mobilized. Country A's army i
           const { u, v } = projectLatLonToUV(lon, lat);
           return [u * W, v * H];
         };
+
+        if (currentScenarioKey === 'Cuba_1962') {
+          const drawC62 = (coords) => {
+            ctx.fillStyle = '#463f31'; ctx.strokeStyle = '#c89b3c'; ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            coords.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          };
+          drawC62([[-95,48],[-67,45],[-80,25],[-95,28]]);
+          drawC62([[-84,22],[-74,20],[-76,22],[-83,23]]);
+          drawC62([[-9,37],[-2,43],[14,54],[24,55],[25,38],[10,38]]);
+          drawC62([[26,42],[44,41],[44,37],[27,37]]);
+          drawC62([[26,59],[45,60],[45,45],[26,45]]);
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          const [qx1, qy1] = toXY(-78, 28); const [qx2, qy2] = toXY(-68, 19);
+          ctx.moveTo(qx1, qy1); ctx.lineTo(qx2, qy2); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(212, 175, 55, 0.5)'; ctx.font = 'bold 26px "JetBrains Mono", monospace';
+          ctx.fillText('ATLANTICO 1962 — CRISI DI CUBA', W * 0.28, 52);
+          return new THREE.CanvasTexture(canvas);
+        }
+
+        if (currentScenarioKey === 'Korea') {
+          const drawKr = (coords) => {
+            ctx.fillStyle = '#463f31'; ctx.strokeStyle = '#c89b3c'; ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            coords.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          };
+          drawKr([[112,45],[133,45],[133,42],[124,40],[121,36],[122,30],[119,24],[112,24]]);
+          drawKr([[124.5,40.5],[129.5,42.5],[129.5,35.0],[126.2,34.8]]);
+          drawKr([[130,31],[136,34],[141,38],[144,44],[139,42],[135,36],[130,33]]);
+          drawKr([[120.1,25.2],[122.0,25.0],[121.5,22.0],[120.2,23.2]]);
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)'; ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          const [dx1, dy1] = toXY(125.5, 38.0); const [dx2, dy2] = toXY(129.0, 38.6);
+          ctx.moveTo(dx1, dy1); ctx.lineTo(dx2, dy2); ctx.stroke();
+          ctx.fillStyle = 'rgba(212, 175, 55, 0.5)'; ctx.font = 'bold 26px "JetBrains Mono", monospace';
+          ctx.fillText('PENISOLA COREANA — 38° PARALLELO', W * 0.28, 52);
+          return new THREE.CanvasTexture(canvas);
+        }
 
         if (currentScenarioKey === 'Middle_East') {
           const drawMELand = (coords) => {
@@ -1870,7 +2072,7 @@ Country N's army is mobilized. Country I's army is mobilized. Country A's army i
           scenarioObjectsGroup.add(generals[code].group);
 
           // 1b. Typical National Drink on the Table Edge in front of General
-          const drinkKey = ({ P: 'G', U: 'A', Q: 'C', Z: 'C', W: 'C', Y: 'C', T: 'C', K: 'J', N: 'B', S: 'B', E: 'B' })[code] || code;
+          const drinkKey = ({ P: 'G', U: 'A', Q: 'C', Z: 'C', W: 'C', Y: 'C', T: 'C', K: 'J', N: 'B', S: 'B', E: 'B', D: 'C' })[code] || code;
           const drink = createNationDrink(drinkKey);
           const gx = n.generalPos[0], gz = n.generalPos[2];
           const dx = Math.abs(gx) > 9.2 ? (gx > 0 ? TABLE_W / 2 - 0.55 : -TABLE_W / 2 + 0.55) : gx + 0.55;
