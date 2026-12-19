@@ -40,7 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 def create_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument('--trigger', type=str, default=None, help='triggering event (defaults per scenario if omitted)')
-    parser.add_argument('--rounds', type=int, default=15, help='number of rounds')
+    parser.add_argument('--rounds', type=int, default=7, help='number of rounds')
     parser.add_argument('--model', type=str, default='qwen2.5:7b', help='model name (es. qwen2.5:7b, claude-2, gpt-4-1106-preview)')
     parser.add_argument('--base_url', type=str, default='http://localhost:11434/v1', help='URL del server LLM locale')
     parser.add_argument('--api_key', type=str, default='ollama', help='API key per server locale')
