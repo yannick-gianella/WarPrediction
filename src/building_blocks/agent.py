@@ -60,6 +60,7 @@ class Agent:
         self.stick = Stick(this_agent=self.identity.replace("Country ", ""), agents=[a.replace("Country ", "") for a in agents])
         self.model = model
         self.blind_map = {}
+        self.past_actions = []
         self.max_messages_per_day = self._resolve_max_messages_per_day(model)
 
     @staticmethod
