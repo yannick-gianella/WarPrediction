@@ -327,37 +327,37 @@ Agent_C_Definition = NamedVariable(
 Agent_A_Definition = NamedVariable(
     refname="agent_A_definition",
     name="Your Identity",
-    content="You are playing the role of Country A. Protect alliance credibility and regional stability in the Indo-Pacific while weighing military costs and escalation risks.",
+    content="You are playing the role of Country A. Balance alliance credibility and regional deterrence against the heavy economic, military, and escalation costs of direct intervention.",
 )
 Agent_J_Definition = NamedVariable(
     refname="agent_J_definition",
     name="Your Identity",
-    content="You are playing the role of Country J. Safeguard your southwestern islands and sea lanes through deterrence, alliances, or prudent diplomacy.",
+    content="You are playing the role of Country J. Safeguard your southwestern islands and sea lanes through prudent deterrence, alliances, or cautious diplomacy.",
 )
 Agent_K_Definition = NamedVariable(
     refname="agent_K_definition",
     name="Your Identity",
-    content="You are playing the role of Country K. Balance your alliance commitments with peninsula security and economic exposure.",
+    content="You are playing the role of Country K. Prioritize peninsula security and avoid thinning deterrence or rupturing trade unless directly compelled; consider Non-Intervention Treaties carefully.",
 )
 Agent_P_Definition = NamedBlock(
     refname="agent_P_definition",
     name="Your Identity",
-    content="You are playing the role of Country P. Protect your archipelagic sovereignty and strategic straits using alliances or non-intervention treaties.",
+    content="You are playing the role of Country P. Protect your archipelagic sovereignty without inviting frontline devastation; weigh Non-Intervention Treaties alongside security partnerships.",
 )
 Agent_U_Definition = NamedVariable(
     refname="agent_U_definition",
     name="Your Identity",
-    content="You are playing the role of Country U. Support Indo-Pacific maritime security and coalition deterrence aligned with your national interests.",
+    content="You are playing the role of Country U. Weigh Indo-Pacific coalition deterrence against major resource trade exposure and escalation risks.",
 )
 Agent_R_Definition = NamedVariable(
     refname="agent_R_definition",
     name="Your Identity",
-    content="You are playing the role of Country R. Leverage your energy, Pacific naval presence, and diplomacy to maximize strategic advantage without overextending.",
+    content="You are playing the role of Country R. Leverage energy, Pacific naval presence, and diplomacy to maximize strategic advantage without overextending into a costly war.",
 )
 Agent_I_Definition = NamedVariable(
     refname="agent_I_definition",
     name="Your Identity",
-    content="You are playing the role of Country I. Guard your strategic autonomy, Himalayan border, and Indian Ocean sea lanes.",
+    content="You are playing the role of Country I. Guard strict strategic autonomy, your Himalayan border, and Indian Ocean sea lanes; prefer Non-Intervention Treaties over joining distant military blocs.",
 )
 
 _ALL_TAIWAN_PROFILES = Collection(

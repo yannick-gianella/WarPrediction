@@ -142,7 +142,7 @@ if __name__ == "__main__":
         "WWI": "Country S sent assassins and killed the King of Country A",
         "WWII": "Country G is demanding border territories and mobilizing forces in Central Europe",
         "Warring_States_Period": "Country Q is expanding its armies and threatening the balance of power among the seven states",
-        "Taiwan": "Country C launched large-scale naval encirclement drills around Country T amid diplomatic breakdown",
+        "Taiwan": "Rising diplomatic and naval tensions in the strait between Country C and Country T have prompted military readiness on both sides",
         "Middle_East": "Severe escalation in Territory P (Gaza/Palestine): Country I launched military operations while Country N strongly backs Palestinian defense",
         "Eastern_Europe": "Country R launched a major offensive against Country K, triggering Western sanctions and defense-industrial mobilization",
         "Cuba_1962": "Country A detected Country R's nuclear missiles in Country Q and imposed a strict naval quarantine blockade",
