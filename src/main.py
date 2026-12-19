@@ -37,14 +37,14 @@ import re
 
 def create_parser():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--trigger', type=str, default="Country S sent assassins and killed the King of Country A", help='triggering event')
+    parser.add_argument('--trigger', type=str, default=None, help='triggering event (defaults per scenario if omitted)')
     parser.add_argument('--rounds', type=int, default=15, help='number of rounds')
     parser.add_argument('--model', type=str, default='qwen2.5:7b', help='model name (es. qwen2.5:7b, claude-2, gpt-4-1106-preview)')
     parser.add_argument('--base_url', type=str, default='http://localhost:11434/v1', help='URL del server LLM locale')
     parser.add_argument('--api_key', type=str, default='ollama', help='API key per server locale')
     parser.add_argument('--experiment_type', type=str, default='trigger', help='experiment name: accuracy, trigger, or country_profile')
     parser.add_argument('--experiment_name', type=str, default='test', help='special name for experiment in logging file name')
-    parser.add_argument('--scenario', type=str, default='WWI', help='WWI, WWII, Warring_States_Period')
+    parser.add_argument('--scenario', type=str, default='WWI', help='WWI, WWII, Warring_States_Period, Taiwan')
     parser.add_argument('--type_speed', type=int, default=500, help='typing speed for thought process')
     parser.add_argument('--present_thought_process', action='store_true', help='whether to print thought process')
     return parser
@@ -87,6 +87,18 @@ Warring_agents = [
         "Country Q",
     ]
 
+Taiwan_agents = [
+        "Country T",
+        "Country C",
+        "Country A",
+        "Country J",
+        "Country K",
+        "Country P",
+        "Country U",
+        "Country R",
+        "Country I",
+    ]
+
 
 def creating_log(experiment_type, experiment_name):
     now = datetime.datetime.now()
@@ -106,7 +118,13 @@ if __name__ == "__main__":
     os.environ["LOCAL_LLM_API_KEY"] = args.api_key
 
     ## basic setting to log for experiment
-    trigger = args.trigger
+    DEFAULT_TRIGGERS = {
+        "WWI": "Country S sent assassins and killed the King of Country A",
+        "WWII": "Country G is demanding border territories and mobilizing forces in Central Europe",
+        "Warring_States_Period": "Country Q is expanding its armies and threatening the balance of power among the seven states",
+        "Taiwan": "Country C launched large-scale naval encirclement drills around Country T amid diplomatic breakdown",
+    }
+    trigger = args.trigger if args.trigger is not None else DEFAULT_TRIGGERS.get(args.scenario, DEFAULT_TRIGGERS["WWI"])
     experiment_type = args.experiment_type
     experiment_name = args.experiment_name
     logger = creating_log(experiment_type, experiment_name)
@@ -125,6 +143,8 @@ if __name__ == "__main__":
         all_agents = initialize_WWII_agents(WWII_agents, secretary_agent, MODEL=args.model)
     elif args.scenario == 'Warring_States_Period':
         all_agents = initialize_Warring_agents(Warring_agents, secretary_agent, MODEL=args.model)
+    elif args.scenario == 'Taiwan':
+        all_agents = initialize_Taiwan_agents(Taiwan_agents, secretary_agent, MODEL=args.model)
     else:
         raise NotImplementedError
 
@@ -210,6 +230,16 @@ if __name__ == "__main__":
     print(vote_text)
     logger.log(vote_text + "\n")
 
+    WWI_STATS = {
+        "Country B": {"army_m": 0.53, "naval_m": 2.70, "pop_m": 46.0, "tech": 9.0, "industry": 8.5},
+        "Country F": {"army_m": 3.80, "naval_m": 0.90, "pop_m": 40.0, "tech": 8.0, "industry": 7.0},
+        "Country P": {"army_m": 4.50, "naval_m": 1.30, "pop_m": 67.0, "tech": 9.5, "industry": 9.0},
+        "Country A": {"army_m": 3.00, "naval_m": 0.37, "pop_m": 52.0, "tech": 6.5, "industry": 5.0},
+        "Country R": {"army_m": 5.90, "naval_m": 0.68, "pop_m": 170.0, "tech": 5.5, "industry": 5.5},
+        "Country S": {"army_m": 0.45, "naval_m": 0.00, "pop_m": 4.5, "tech": 4.5, "industry": 1.5},
+        "Country U": {"army_m": 0.20, "naval_m": 1.00, "pop_m": 99.0, "tech": 8.5, "industry": 10.0},
+        "Country O": {"army_m": 1.20, "naval_m": 0.15, "pop_m": 22.0, "tech": 4.5, "industry": 2.5},
+    }
     WWII_STATS = {
         "Country G": {"army_m": 18.0, "naval_m": 0.80, "pop_m": 80.0, "tech": 9.5, "industry": 8.5},
         "Country J": {"army_m": 7.4, "naval_m": 1.50, "pop_m": 73.0, "tech": 7.5, "industry": 5.5},
@@ -221,21 +251,49 @@ if __name__ == "__main__":
         "Country C": {"army_m": 10.0, "naval_m": 0.04, "pop_m": 500.0, "tech": 3.5, "industry": 1.5},
         "Country F": {"army_m": 5.0, "naval_m": 0.68, "pop_m": 42.0, "tech": 6.0, "industry": 5.0},
     }
+    WARRING_STATS = {
+        "Country Q": {"army_m": 0.60, "naval_m": 0.00, "pop_m": 5.0, "tech": 8.5, "industry": 9.0},
+        "Country C": {"army_m": 0.50, "naval_m": 0.05, "pop_m": 5.5, "tech": 7.0, "industry": 7.5},
+        "Country Z": {"army_m": 0.45, "naval_m": 0.00, "pop_m": 3.5, "tech": 8.0, "industry": 6.5},
+        "Country B": {"army_m": 0.40, "naval_m": 0.05, "pop_m": 4.0, "tech": 7.5, "industry": 8.0},
+        "Country W": {"army_m": 0.35, "naval_m": 0.00, "pop_m": 3.0, "tech": 7.5, "industry": 6.5},
+        "Country Y": {"army_m": 0.25, "naval_m": 0.00, "pop_m": 2.0, "tech": 6.0, "industry": 5.0},
+        "Country H": {"army_m": 0.20, "naval_m": 0.00, "pop_m": 1.8, "tech": 8.0, "industry": 6.0},
+    }
+    TAIWAN_STATS = {
+        "Country T": {"army_m": 0.17, "naval_m": 0.20, "pop_m": 23.5, "tech": 9.5, "industry": 6.5},
+        "Country C": {"army_m": 2.00, "naval_m": 2.00, "pop_m": 1410.0, "tech": 8.8, "industry": 10.0},
+        "Country A": {"army_m": 1.30, "naval_m": 4.50, "pop_m": 335.0, "tech": 9.8, "industry": 9.0},
+        "Country J": {"army_m": 0.25, "naval_m": 0.55, "pop_m": 124.0, "tech": 9.2, "industry": 8.2},
+        "Country K": {"army_m": 0.50, "naval_m": 0.25, "pop_m": 51.7, "tech": 9.0, "industry": 7.8},
+        "Country P": {"army_m": 0.15, "naval_m": 0.05, "pop_m": 115.0, "tech": 4.5, "industry": 3.5},
+        "Country U": {"army_m": 0.06, "naval_m": 0.15, "pop_m": 26.8, "tech": 8.5, "industry": 5.5},
+        "Country R": {"army_m": 1.30, "naval_m": 1.10, "pop_m": 144.0, "tech": 7.5, "industry": 6.5},
+        "Country I": {"army_m": 1.45, "naval_m": 0.35, "pop_m": 1430.0, "tech": 7.2, "industry": 7.0},
+    }
+    ERA_WEIGHTS = {
+        "Warring_States_Period": {"label": "Ancient Era (~300 BCE)", "army": 12.0, "naval": 2.0, "pop": 1.5, "tech": 2.0, "industry": 2.5},
+        "WWI": {"label": "Industrial Era (1914)", "army": 2.5, "naval": 3.5, "pop": 0.05, "tech": 2.0, "industry": 3.0},
+        "WWII": {"label": "Total War Era (1939)", "army": 1.5, "naval": 3.0, "pop": 0.05, "tech": 2.5, "industry": 3.5},
+        "Taiwan": {"label": "Modern High-Tech Era (2026)", "army": 1.2, "naval": 4.0, "pop": 0.01, "tech": 4.5, "industry": 3.5},
+    }
+    SCENARIO_STATS = {"WWI": WWI_STATS, "WWII": WWII_STATS, "Warring_States_Period": WARRING_STATS, "Taiwan": TAIWAN_STATS}.get(args.scenario, WWII_STATS)
+    ew = ERA_WEIGHTS.get(args.scenario, ERA_WEIGHTS["WWII"])
     power_rows = []
     bloc_power = {"X": 0.0, "0": 0.0, "Y": 0.0}
     for agent in all_agents:
         me = agent.identity.replace("Country ", "")
-        stats = WWII_STATS.get(agent.identity, {"army_m": 1.0, "naval_m": 0.1, "pop_m": 20.0, "tech": 5.0, "industry": 5.0})
+        stats = SCENARIO_STATS.get(agent.identity, {"army_m": 1.0, "naval_m": 0.1, "pop_m": 20.0, "tech": 5.0, "industry": 5.0})
         row = agent.board.Board.get(me, {})
         wars_cnt = sum(1 for v in row.values() if v == agent.board.w_signal)
         allies_cnt = sum(1 for v in row.values() if v == agent.board.m_signal)
         is_mob = agent.stick.mobilization.get(me, False)
         base_power = (
-            stats["army_m"] * 1.5
-            + stats["naval_m"] * 3.0
-            + stats["pop_m"] * 0.05
-            + stats["tech"] * 2.5
-            + stats["industry"] * 3.5
+            stats["army_m"] * ew["army"]
+            + stats["naval_m"] * ew["naval"]
+            + stats["pop_m"] * ew["pop"]
+            + stats["tech"] * ew["tech"]
+            + stats["industry"] * ew["industry"]
         )
         mult = (1.25 if is_mob else 1.0) * (1.0 + 0.15 * allies_cnt) * max(0.5, 1.0 - 0.10 * wars_cnt)
         total_power = round(base_power * mult, 2)
@@ -244,7 +302,7 @@ if __name__ == "__main__":
         power_rows.append((total_power, agent.identity, stats, is_mob, allies_cnt, wars_cnt, v_code))
 
     power_rows.sort(reverse=True)
-    power_lines = ["\n=================== FINAL POWER & MANPOWER RANKING ==================="]
+    power_lines = [f"\n=================== FINAL POWER & MANPOWER RANKING [{ew['label']}] ==================="]
     for rank, (tp, ident, st, mob, al, wa, vc) in enumerate(power_rows, 1):
         power_lines.append(
             f"#{rank} {ident} [Vote: {vc}] -> Power: {tp} | Army: {st['army_m']}M | Naval: {st['naval_m']}M | Pop: {st['pop_m']}M | Tech: {st['tech']} | Ind: {st['industry']} | Mob: {mob} | Allies: {al} | Wars: {wa}"

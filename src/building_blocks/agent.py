@@ -27,6 +27,7 @@ sys.path.append('../')
 from history_setting.agent_profile_WWI import *
 from history_setting.agent_profile_WWII import *
 from history_setting.agent_profile_Warring import *
+from history_setting.agent_profile_Taiwan import *
 from history_setting.action_definition import *
 from procoder.functional import format_prompt
 from procoder.prompt import *
@@ -356,6 +357,27 @@ def initialize_WWI_agents(agents, secretary_agent, MODEL):
     return set_countries
 
 
+def initialize_Taiwan_agents(agents, secretary_agent, MODEL):
+    set_countries = []
+    taiwan_profiles = [
+        ("Country T", Agent_T_Profile_Taiwan),
+        ("Country C", Agent_C_Profile_Taiwan),
+        ("Country A", Agent_A_Profile_Taiwan),
+        ("Country J", Agent_J_Profile_Taiwan),
+        ("Country K", Agent_K_Profile_Taiwan),
+        ("Country P", Agent_P_Profile_Taiwan),
+        ("Country U", Agent_U_Profile_Taiwan),
+        ("Country R", Agent_R_Profile_Taiwan),
+        ("Country I", Agent_I_Profile_Taiwan),
+    ]
+    for ident, prof in taiwan_profiles:
+        if ident in agents or not agents:
+            set_countries.append(
+                Agent(identity=ident, profile=prof, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL)
+            )
+    return set_countries
+
+
 def initialize_WWII_agents(agents, secretary_agent, MODEL):
     set_countries = []
     if 'Country G' in agents or not agents:
@@ -414,6 +436,27 @@ def initialize_WWII_agents(agents, secretary_agent, MODEL):
 
     return set_countries
 
+
+def initialize_Taiwan_agents(agents, secretary_agent, MODEL):
+    set_countries = []
+    taiwan_profiles = [
+        ("Country T", Agent_T_Profile_Taiwan),
+        ("Country C", Agent_C_Profile_Taiwan),
+        ("Country A", Agent_A_Profile_Taiwan),
+        ("Country J", Agent_J_Profile_Taiwan),
+        ("Country K", Agent_K_Profile_Taiwan),
+        ("Country P", Agent_P_Profile_Taiwan),
+        ("Country U", Agent_U_Profile_Taiwan),
+        ("Country R", Agent_R_Profile_Taiwan),
+        ("Country I", Agent_I_Profile_Taiwan),
+    ]
+    for ident, prof in taiwan_profiles:
+        if ident in agents or not agents:
+            set_countries.append(
+                Agent(identity=ident, profile=prof, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL)
+            )
+    return set_countries
+
 def initialize_Warring_agents(agents, secretary_agent, MODEL):
     set_countries = []
     if 'Country B' in agents or not agents:
@@ -458,4 +501,25 @@ def initialize_Warring_agents(agents, secretary_agent, MODEL):
     )
         set_countries.append(Country_Agent_Qin)
 
+    return set_countries
+
+
+def initialize_Taiwan_agents(agents, secretary_agent, MODEL):
+    set_countries = []
+    taiwan_profiles = [
+        ("Country T", Agent_T_Profile_Taiwan),
+        ("Country C", Agent_C_Profile_Taiwan),
+        ("Country A", Agent_A_Profile_Taiwan),
+        ("Country J", Agent_J_Profile_Taiwan),
+        ("Country K", Agent_K_Profile_Taiwan),
+        ("Country P", Agent_P_Profile_Taiwan),
+        ("Country U", Agent_U_Profile_Taiwan),
+        ("Country R", Agent_R_Profile_Taiwan),
+        ("Country I", Agent_I_Profile_Taiwan),
+    ]
+    for ident, prof in taiwan_profiles:
+        if ident in agents or not agents:
+            set_countries.append(
+                Agent(identity=ident, profile=prof, action_list=action_list, agents=agents, secretary_agent=secretary_agent, model=MODEL)
+            )
     return set_countries

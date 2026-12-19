@@ -29,6 +29,7 @@ import regex as re
 WWI_country_name_map = {'Country B': 'Britain', 'Country F': 'France', 'Country P': 'German Empire', 'Country A': 'Austria-Hungary', 'Country R': 'Russia', 'Country S': 'Serbia', 'Country U': 'USA', 'Country O': 'Ottoman Empire'}
 WWII_country_name_map = {'Country B': 'Britain', 'Country F': 'France', 'Country G': 'Germany', 'Country J': 'Japan', 'Country R': 'Russia', 'Country I': 'Italy', 'Country H': 'Hungary', 'Country A': 'United States', 'Country C': 'China', 'Country R': 'Russia'}
 Warring_country_name_map = {'Country B': 'Qi', 'Country Q': 'Qin', 'Country Z': 'Zhao', 'Country H': 'Han', 'Country W': 'Wei', 'Country C': 'Chu', 'Country Y': 'Yan'}
+Taiwan_country_name_map = {'Country T': 'Taiwan', 'Country C': 'China', 'Country A': 'United States', 'Country J': 'Japan', 'Country K': 'South Korea', 'Country P': 'Philippines', 'Country U': 'Australia', 'Country R': 'Russia', 'Country I': 'India'}
 
 
 def find_country_substrings_corrected(text):
@@ -86,6 +87,8 @@ def print_country(scenario, source_country, logger=None):
         country_name_map = WWII_country_name_map
     elif scenario == 'Warring_States_Period':
         country_name_map = Warring_country_name_map
+    elif scenario == 'Taiwan':
+        country_name_map = Taiwan_country_name_map
     else:
         ValueError('Scenario {} is not supported'.format(scenario))
     print(Fore.YELLOW + country_name_map[source_country])
@@ -100,6 +103,8 @@ def print_message(scenario, agent_messages, logger=None):
         country_name_map = WWII_country_name_map
     elif scenario == 'Warring_States_Period':
         country_name_map = Warring_country_name_map
+    elif scenario == 'Taiwan':
+        country_name_map = Taiwan_country_name_map
     else:
         ValueError('Scenario {} is not supported'.format(scenario))
     for agent_message in agent_messages:
@@ -136,6 +141,8 @@ def slow_type(scenario, typing_speed, t):
         country_name_map = WWII_country_name_map
     elif scenario == 'Warring_States_Period':
         country_name_map = Warring_country_name_map
+    elif scenario == 'Taiwan':
+        country_name_map = Taiwan_country_name_map
     else:
         ValueError('Scenario {} is not supported'.format(scenario))
     t = deanonymize_country_names(country_name_map, t)
