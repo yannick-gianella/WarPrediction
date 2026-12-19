@@ -22,6 +22,7 @@ __license__ = "Apache 2.0"
 __version__ = "0.0.1"
 
 import sys 
+import re
 sys.path.append('../')
 
 from history_setting.agent_profile_WWI import *
