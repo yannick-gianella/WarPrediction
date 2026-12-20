@@ -2689,43 +2689,32 @@ Country D's army is mobilized. Country K's army is mobilized.`
                 </div>`).join('');
 
             const hasSecretVotes = Object.keys(state.secretVotes || {}).length > 0;
-            let barTitle, winTag, winBadgeCls;
-            let col1Label, col1TextCls, col1BoxCls, col1BarCls, col1Members, col1Total, col1ValCls;
-            let col2Label, col2TextCls, col2BoxCls, col2BarCls, col2Members, col2Total, col2ValCls;
-            let col3Label, col3TextCls, col3BoxCls, col3BarCls, col3Members, col3Total, col3ValCls;
+            const isNeutralVote = c => hasSecretVotes && state.secretVotes[c]?.vote === '0';
+            const sumScore = arr => Math.round(arr.reduce((s, m) => s + scores[m], 0) * 100) / 100;
 
-            if (hasSecretVotes) {
-              const xMembers = NATION_ORDER.filter(c => state.secretVotes[c]?.vote === 'X');
-              const yMembers = NATION_ORDER.filter(c => state.secretVotes[c]?.vote === 'Y');
-              const zMembers = NATION_ORDER.filter(c => !state.secretVotes[c] || state.secretVotes[c].vote === '0');
-              const sumScore = arr => Math.round(arr.reduce((s, m) => s + scores[m], 0) * 100) / 100;
-              col1Members = xMembers; col1Total = sumScore(xMembers);
-              col2Members = zMembers; col2Total = sumScore(zMembers);
-              col3Members = yMembers; col3Total = sumScore(yMembers);
-              barTitle = `Esito Finale (Voti Segreti X / 0 / Y) — Giorno ${dayData.day}`;
-              const best = [
-                { k: 'X · Guerra', t: col1Total, cls: 'bg-rose-500/25 text-rose-300 border-rose-400/40' },
-                { k: '0 · Neutrali', t: col2Total, cls: 'bg-slate-600/40 text-slate-200 border-slate-400/40' },
-                { k: 'Y · Alleanza', t: col3Total, cls: 'bg-emerald-500/25 text-emerald-300 border-emerald-400/40' }
-              ].sort((a, b) => b.t - a.t)[0];
-              winTag = `Vince ${best.k} (${best.t} pt)`;
-              winBadgeCls = best.cls;
-              col1Label = 'X · Guerra'; col1ValCls = 'text-rose-300'; col1TextCls = 'text-rose-100'; col1BoxCls = 'bg-rose-950/35 border-rose-500/30'; col1BarCls = 'bg-rose-500';
-              col2Label = '0 · Neutrali'; col2ValCls = 'text-slate-300'; col2TextCls = 'text-slate-200'; col2BoxCls = 'bg-slate-800/60 border-slate-600/40'; col2BarCls = 'bg-slate-400';
-              col3Label = 'Y · Alleanza'; col3ValCls = 'text-emerald-300'; col3TextCls = 'text-emerald-100'; col3BoxCls = 'bg-emerald-950/35 border-emerald-500/30'; col3BarCls = 'bg-emerald-500';
-            } else {
-              col1Members = leftBloc.members; col1Total = leftBloc.total;
-              col2Members = allNeutrals; col2Total = neutralTotal;
-              col3Members = rightBloc.members; col3Total = rightBloc.total;
-              barTitle = `Esito Finale (1 / X / 2) — Giorno ${dayData.day}`;
-              winTag = leftBloc.total >= rightBloc.total
-                ? `Vince 1 (${leftBloc.total} pt)`
-                : `Vince 2 (${rightBloc.total} pt)`;
-              winBadgeCls = 'bg-emerald-500/25 text-emerald-300 border-emerald-400/40';
-              col1Label = '1 · Blocco 1'; col1ValCls = 'text-emerald-300'; col1TextCls = 'text-emerald-100'; col1BoxCls = 'bg-emerald-950/35 border-emerald-500/30'; col1BarCls = 'bg-emerald-500';
-              col2Label = 'X · Neutrali'; col2ValCls = 'text-slate-300'; col2TextCls = 'text-slate-200'; col2BoxCls = 'bg-slate-800/60 border-slate-600/40'; col2BarCls = 'bg-slate-400';
-              col3Label = '2 · Blocco 2'; col3ValCls = 'text-sky-300'; col3TextCls = 'text-sky-100'; col3BoxCls = 'bg-sky-950/35 border-sky-500/30'; col3BarCls = 'bg-sky-500';
-            }
+            const col1Members = leftBloc.members.filter(c => !isNeutralVote(c));
+            const col3Members = rightBloc.members.filter(c => !isNeutralVote(c));
+            const col2Members = [
+              ...allNeutrals,
+              ...leftBloc.members.filter(isNeutralVote),
+              ...rightBloc.members.filter(isNeutralVote)
+            ];
+
+            const col1Total = sumScore(col1Members);
+            const col2Total = sumScore(col2Members);
+            const col3Total = sumScore(col3Members);
+
+            const barTitle = `Esito Finale (1 / X / 2) — Giorno ${dayData.day}`;
+            const winTag = col1Total >= col3Total
+              ? `Vince 1 (${col1Total} pt)`
+              : `Vince 2 (${col3Total} pt)`;
+            const winBadgeCls = col1Total >= col3Total
+              ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400/40'
+              : 'bg-sky-500/25 text-sky-300 border-sky-400/40';
+
+            const col1Label = '1 · Blocco 1'; const col1ValCls = 'text-emerald-300'; const col1TextCls = 'text-emerald-100'; const col1BoxCls = 'bg-emerald-950/35 border-emerald-500/30'; const col1BarCls = 'bg-emerald-500';
+            const col2Label = 'X · Neutrali'; const col2ValCls = 'text-slate-300'; const col2TextCls = 'text-slate-200'; const col2BoxCls = 'bg-slate-800/60 border-slate-600/40'; const col2BarCls = 'bg-slate-400';
+            const col3Label = '2 · Blocco 2'; const col3ValCls = 'text-sky-300'; const col3TextCls = 'text-sky-100'; const col3BoxCls = 'bg-sky-950/35 border-sky-500/30'; const col3BarCls = 'bg-sky-500';
 
             const barTotal = Math.max(col1Total + col2Total + col3Total, 1);
             const c1Pct = ((col1Total / barTotal) * 100).toFixed(1);
@@ -2784,24 +2773,17 @@ Country D's army is mobilized. Country K's army is mobilized.`
                     </div>`;
                   })()}
                   ${rankedNations.map((c, idx) => {
-                    const isB1 = leftBloc.members.includes(c);
-                    const isB2 = rightBloc.members.includes(c);
-                    const [gLabel, gCls] = isB1
+                    const isB1 = col1Members.includes(c);
+                    const isB2 = col3Members.includes(c);
+                    const [fLabel, fCls] = isB1
                       ? ['1 · Blocco 1', 'text-emerald-300 border-emerald-500/40 bg-emerald-950/40']
                       : (isB2
                         ? ['2 · Blocco 2', 'text-sky-300 border-sky-500/40 bg-sky-950/40']
                         : ['X · Neutrale', 'text-slate-300 border-slate-600 bg-slate-800']);
                     const sv = (state.secretVotes || {})[c];
-                    let badgeHtml = `<span class="font-mono text-[9px] px-1.5 py-0.2 rounded border ${gCls}">${gLabel}</span>`;
-                    if (sv) {
-                      const vCls = sv.vote === 'X'
-                        ? 'text-rose-300 border-rose-500/40 bg-rose-950/40'
-                        : (sv.vote === 'Y'
-                          ? 'text-emerald-300 border-emerald-500/40 bg-emerald-950/40'
-                          : 'text-slate-300 border-slate-500/40 bg-slate-800/70');
-                      const safeReason = String(sv.reason || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                      badgeHtml = `<span class="font-mono text-[9px] px-1.5 py-0.2 rounded border cursor-help ${vCls}" title="${safeReason}">Voto: ${sv.vote}</span>`;
-                    }
+                    const safeReason = sv ? String(sv.reason || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
+                    const labelText = sv ? `${fLabel} · Voto ${sv.vote}` : fLabel;
+                    const badgeHtml = `<span class="font-mono text-[9px] px-1.5 py-0.2 rounded border ${sv ? 'cursor-help ' : ''}${fCls}"${sv ? ` title="${safeReason}"` : ''}>${labelText}</span>`;
                     return `<div class="flex items-center justify-between text-[11px]">
                       <span class="text-slate-200 font-medium">#${idx + 1} [${c}] ${NATIONS[c].name} ${badgeHtml}</span>
                       <span class="font-mono text-amber-300 font-semibold">${scores[c]}</span>
