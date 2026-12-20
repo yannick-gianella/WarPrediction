@@ -27,6 +27,7 @@ Every scenario includes dedicated country profiles, automatic default crisis tri
 | `Middle_East` | **Israel–Iran & Gaza Regional Crisis** | 2026 | 9 Actors (Israel, Iran, Saudi Arabia, Egypt, Turkey, USA, EU, Russia, China) + `[P]` Gaza/Palestine flashpoint |
 | `Eastern_Europe` | **Eastern Europe Attrition War** | 2022–2026 | 9 Actors (Ukraine, Russia, USA, Poland, Germany, France, Britain, Turkey, China); defense-industrial capacity, sanctions & logistics |
 | `Korea` | **Korean Peninsula Standoff** | 2026 | 9 Actors (South Korea, North Korea, USA, China, Japan, Russia, Taiwan, Australia, India); 38th Parallel deterrence |
+| `Arctic` | **Arctic Crisis / Polar Routes** | 2026 | 6 Blocs (`R`, `U`, `C`, `N`, `K`, `E`); Northern Sea Route, Northwest Passage, icebreakers & polar resources |
 
 ---
 
@@ -44,6 +45,7 @@ Every scenario includes dedicated country profiles, automatic default crisis tri
   - `Military Alliance`: full mutual-defense and war-intervention pact.
   - `Non-Intervention Treaty`: strict neutrality / non-aggression pact with **no war obligation** (enforced by `Secretary.action_feedback`).
 - **Time Limit & Anti-Spam**: configurable `--rounds` (default `15`) injected into prompts (`Day X of N`, `Y ticks remaining`), with `Send Message` capped at 2 urgent messages per turn.
+- **Fog of War (`src/utils/fog_of_war.py`)**: intelligence estimation utility that provides noisy resource/military estimates with configurable error margins (`±20%` default) and confidence bands (`HIGH` / `MEDIUM` / `LOW`).
 
 ### 3. Final Secret Ballot & Era-Adaptive Power Ranking (`src/main.py`)
 At the end of every simulation:
@@ -55,7 +57,9 @@ At the end of every simulation:
 
 ## 3D War Room Visualizers
 
-Open any of the three standalone HTML files directly in your browser. Use the **scenario selector** in the top bar to preview any of the 8 theaters, or import a simulation `.log` file (the parser auto-detects the scenario from the log):
+Open **`WarPrediction - Sala Operativa 3D.html`** (unified app) or any of the three standalone HTML files directly in your browser. Use the **scenario selector** in the top bar to preview theaters, or import a simulation `.log` file (the parser auto-detects the scenario from the log):
+
+0. **`WarPrediction - Sala Operativa 3D.html`** *(Unified App)* — Combines **Focus Europa**, **Bunker Cinema**, and **Cyber Hologram** with a real-time **Theme Switcher**, **Interactive Escalation Timeline & Scrubber**, **Real-Time Faction Comparison Panel** (Resources, Morale, Military, Stability), **Visual Filters** (Alliances, Trade Routes, Military Actions), and **Tactical Table Heatmap**.
 
 1. **`WarPrediction - Sala Operativa 3D (Focus Europa).html`** — Classic dark mahogany & brass Cabinet War Room featuring dedicated vector maps per scenario, era-specific 3D generals (peaked caps, Pickelhaube, Fez, ancient Guan coronets, modern 2026 berets with tactical comms, Slouch Hat, Turban, Keffiyeh, and distinct WWII Nationalist vs. 2026 PLA China uniforms), national drinks, dynamic alliance-bloc colors, animated tactical arcs, and the **`1 / X / 2` Final Winner & Coalition Bar**.
 2. **`WarPrediction - Sala Operativa 3D (Bunker Cinema).html`** — *Darkest Hour* / *Oppenheimer*-inspired subterranean concrete bunker with green enamel lamps, volumetric light cones, chalkboards, vintage radios, wooden croupier push-rods, era-specific 3D generals, and the **`1 / X / 2` Final Winner & Coalition Bar**.
