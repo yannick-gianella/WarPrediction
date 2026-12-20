@@ -2535,6 +2535,9 @@ Country D's army is mobilized. Country K's army is mobilized.`
           btn.textContent = `Giorno ${d.day}`;
           btn.addEventListener('click', () => selectDay(idx));
           container.appendChild(btn);
+          if (active) {
+            requestAnimationFrame(() => btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }));
+          }
         });
         document.getElementById('btn-prev-day').disabled = state.currentDayIdx <= 0;
         document.getElementById('btn-next-day').disabled = state.currentDayIdx >= state.days.length - 1;
