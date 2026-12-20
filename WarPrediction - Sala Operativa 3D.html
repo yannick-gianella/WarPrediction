@@ -1,0 +1,3193 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WarPrediction - Sala Operativa 3D</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bunker: '#0a0b0e',
+            dossier: '#111318',
+            card: '#171a21',
+            brass: '#c89b3c',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0a0b0e;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+    }
+
+    /* Tactical Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0a0b0e; }
+    ::-webkit-scrollbar-thumb { background: #292d38; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #c89b3c; }
+
+    /* 3D Viewport */
+    #viewport-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #181613 0%, #090a0d 80%);
+      cursor: grab;
+    }
+    #viewport-container:active { cursor: grabbing; }
+    #warroom-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Projected 3D Labels (Capitals & Generals) */
+    .map-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -140%);
+      transition: opacity 0.15s ease;
+      z-index: 12;
+      white-space: nowrap;
+    }
+    .map-label-inner {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(12, 14, 18, 0.86);
+      border: 1px solid rgba(200, 155, 60, 0.5);
+      backdrop-filter: blur(4px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      color: #f3e8d2;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+    }
+    .map-label:hover .map-label-inner {
+      border-color: #f59e0b;
+      background: rgba(24, 28, 36, 0.96);
+    }
+    .map-label.is-mobilized .map-label-inner {
+      border-color: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+    }
+    .map-label.is-war .map-label-inner {
+      border-color: #ef4444;
+      background: rgba(69, 10, 10, 0.9);
+      color: #fecaca;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+    }
+
+    .general-tag {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -120%);
+      z-index: 10;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }
+    .general-tag-inner {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(10, 11, 14, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      color: #cbd5e1;
+      letter-spacing: 0.03em;
+    }
+    .general-tag.is-active .general-tag-inner {
+      border-color: #f59e0b;
+      background: rgba(30, 22, 10, 0.9);
+      color: #fde68a;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+    }
+
+    /* Active card highlight */
+    .action-card-active {
+      border-color: #c89b3c !important;
+      background-color: rgba(200, 155, 60, 0.12) !important;
+      box-shadow: 0 0 14px rgba(200, 155, 60, 0.2);
+    }
+
+    /* Pulse indicator */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      75% { transform: scale(1.9); opacity: 0; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+    .pulse-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: inherit;
+      animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col lg:flex-row h-screen w-screen overflow-hidden bg-bunker text-slate-100">
+
+  <!-- ==================== LEFT / CENTER: 3D CABINET WAR ROOM ==================== -->
+  <main class="relative flex-1 h-[54vh] lg:h-full w-full overflow-hidden">
+    <div id="viewport-container">
+      <canvas id="warroom-canvas"></canvas>
+      <!-- Projected 3D Labels -->
+      <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+    </div>
+
+    <!-- TOP-LEFT FLOATING HUD: TITLE + CAMERA PRESETS + IMPORT -->
+    <div class="absolute top-3 left-3 right-3 lg:right-auto z-20 flex flex-col gap-2 max-w-lg pointer-events-none">
+      <div class="pointer-events-auto bg-dossier/90 backdrop-blur-md border border-amber-500/30 rounded-xl p-3 shadow-2xl">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="relative flex h-2.5 w-2.5">
+              <span class="pulse-dot absolute inline-flex h-full w-full rounded-full bg-amber-400"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+            </span>
+            <h1 class="font-mono text-xs sm:text-sm font-bold tracking-wider text-amber-100">
+              WARPREDICTION <span class="text-amber-500">//</span> SALA OPERATIVA 3D
+            </h1>
+          </div>
+          <span id="data-source-badge" class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            DEMO 4G
+          </span>
+        </div>
+
+        <!-- Theme / Style Selector (Unified App) -->
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">
+          <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 mr-1">Stile:</span>
+          <button id="btn-theme-europa" data-theme="europa" class="theme-btn px-2 py-1 rounded-md bg-amber-500/25 text-amber-200 border border-amber-500/50 text-[10px] font-semibold transition cursor-pointer">
+            Focus Europa
+          </button>
+          <button id="btn-theme-bunker" data-theme="bunker" class="theme-btn px-2 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-medium transition cursor-pointer">
+            Bunker Cinema
+          </button>
+          <button id="btn-theme-cyber" data-theme="cyber" class="theme-btn px-2 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-medium transition cursor-pointer">
+            Cyber Hologram
+          </button>
+        </div>
+
+        <!-- Visual Filters -->
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">
+          <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 mr-1">Filtri:</span>
+          <button id="filter-alliances" data-filter="alliances" class="vis-filter-btn px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-[10px] font-medium transition cursor-pointer">
+            Alleanze
+          </button>
+          <button id="filter-trade" data-filter="trade" class="vis-filter-btn px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/50 text-[10px] font-medium transition cursor-pointer">
+            Rotte Commerciali
+          </button>
+          <button id="filter-military" data-filter="military" class="vis-filter-btn px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/50 text-[10px] font-medium transition cursor-pointer">
+            Azioni Militari
+          </button>
+          <button id="filter-heatmap" data-filter="heatmap" class="vis-filter-btn px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-300 border border-slate-600 text-[10px] font-medium transition cursor-pointer">
+            Heatmap
+          </button>
+        </div>
+
+        <!-- Camera Presets + Import Button -->
+        <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <button id="btn-cam-europe" class="cam-preset-btn px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/50 text-[11px] font-semibold transition cursor-pointer">
+            Focus Europa
+          </button>
+          <button id="btn-cam-overview" class="cam-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer">
+            Panoramica Sala
+          </button>
+          <button id="btn-cam-table" class="cam-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer">
+            Tavolo Tattico
+          </button>
+          <button id="btn-cam-generals" class="cam-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer">
+            Vista Generali
+          </button>
+          <button id="btn-open-import" class="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition shadow-lg shadow-amber-500/20 cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            Importa Log Terminale
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM-LEFT COMPACT LEGEND -->
+    <div class="hidden sm:block absolute bottom-20 left-3 z-20 pointer-events-none">
+      <div class="pointer-events-auto bg-dossier/85 backdrop-blur-md border border-slate-800 rounded-xl px-3 py-2 shadow-xl">
+        <div class="font-mono text-[10px] uppercase tracking-wider text-amber-400/90 mb-1">Legenda Tavolo Tattico</div>
+        <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-300">
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-sky-400 rounded-full"></span>Trattato / Diplomazia</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-emerald-400 rounded-full"></span>Alleanza / Pace</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-amber-400 rounded-full"></span>Ultimatum / Mobilitazione</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-red-500 rounded-full"></span>Guerra / Attacco</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM-CENTER TIMELINE CONTROLS -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[94%] sm:w-[90%] max-w-2xl">
+      <div class="bg-dossier/92 backdrop-blur-md border border-amber-500/30 rounded-2xl px-3 py-2 shadow-2xl flex flex-col gap-1.5">
+        <!-- Escalation Sparkline + Critical Event Markers -->
+        <div class="flex items-center gap-2 px-1">
+          <span class="font-mono text-[9px] uppercase tracking-wider text-slate-400 shrink-0">Escalation</span>
+          <div id="escalation-chart" class="relative flex-1 h-7 bg-bunker/70 rounded-lg border border-slate-800 overflow-hidden flex items-end gap-0.5 px-1 py-0.5"></div>
+          <span id="timeline-turn-readout" class="font-mono text-[10px] text-amber-300 font-semibold shrink-0">T1 / 4</span>
+        </div>
+        <!-- Scrubber + Playback Controls -->
+        <div class="flex items-center gap-2">
+          <button id="btn-prev-day" class="p-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-40 cursor-pointer" title="Giorno Precedente">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+
+          <button id="btn-play-pause" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition shadow-lg shadow-amber-500/20 cursor-pointer shrink-0">
+            <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="play-label">Play</span>
+          </button>
+
+          <input id="timeline-scrubber" type="range" min="0" max="3" value="0" class="w-24 sm:w-32 accent-amber-500 cursor-pointer" title="Scorri Turni" />
+
+          <div id="timeline-days" class="flex items-center gap-1 overflow-x-auto py-0.5 px-1 flex-1"></div>
+
+          <button id="btn-next-day" class="p-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-40 cursor-pointer" title="Giorno Successivo">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== RIGHT SIDEBAR: BOLLETTINO DI GUERRA ==================== -->
+  <aside class="w-full lg:w-[34%] lg:min-w-[360px] lg:max-w-[470px] h-[46vh] lg:h-full flex flex-col border-t lg:border-t-0 lg:border-l border-amber-500/20 bg-dossier z-30 shadow-2xl">
+    <!-- Dossier Header -->
+    <div class="px-4 py-3 border-b border-slate-800 bg-bunker/80 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="font-mono text-[10px] uppercase tracking-widest text-amber-400">Dossier Riservato // Cabinet War Room</div>
+          <h2 id="bulletin-title" class="font-mono text-base sm:text-lg font-bold text-amber-50 tracking-tight">
+            BOLLETTINO DI GUERRA — GIORNO 1
+          </h2>
+        </div>
+        <span id="situation-badge" class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider shrink-0">
+          CRISI DIPLOMATICA
+        </span>
+      </div>
+
+      <!-- Trigger Banner -->
+      <div class="mt-2 px-2.5 py-1.5 rounded-lg bg-red-950/35 border border-red-500/30 flex items-start gap-2">
+        <span class="font-mono text-[10px] font-bold text-red-400 uppercase tracking-wider shrink-0 mt-0.5">TRIGGER</span>
+        <p id="trigger-text" class="text-[11px] text-red-100/90 leading-snug">
+          Country G invaded Country P and demanded territorial concessions in Europe
+        </p>
+      </div>
+
+      <!-- Mobilization Compact Bar -->
+      <div class="mt-3">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400">Stato Mobilitazione (clicca per inquadrare)</span>
+          <span id="mob-summary-text" class="font-mono text-[10px] text-amber-400 font-semibold">0 / 9 attivi</span>
+        </div>
+        <div id="mobilization-grid" class="grid grid-cols-3 gap-1.5"></div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between">
+        <span class="font-mono text-[10px] uppercase tracking-wider text-amber-300/90">Azioni del Turno</span>
+        <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+          <input id="toggle-hide-wait" type="checkbox" class="rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/40 cursor-pointer" />
+          <span>Nascondi Wait without Action</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Scrollable Bulletin Body -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-5">
+      <!-- Actions List -->
+      <section>
+        <div id="actions-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- Faction Comparison Panel -->
+      <section class="pt-3 border-t border-slate-800/80">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300/90">
+            Confronto Fazioni (Tempo Reale)
+          </h3>
+          <span class="font-mono text-[9px] text-slate-400">Risorse · Morale · Forza · Stabilità</span>
+        </div>
+        <div id="faction-comparison-list" class="space-y-2"></div>
+      </section>
+
+      <!-- Active Relations (Board) -->
+      <section class="pt-3 border-t border-slate-800/80 pb-4">
+        <h3 class="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300/90 mb-2">
+          Relazioni Attive (Matrice Board)
+        </h3>
+        <div id="relations-list" class="space-y-1.5"></div>
+      </section>
+
+      <!-- Final Winner & Power Ranking (at bottom of dossier on last day) -->
+      <section id="final-winner-section" class="hidden pt-3 border-t border-amber-500/40 pb-4"></section>
+    </div>
+  </aside>
+
+  <!-- ==================== MODAL: IMPORTA LOG TERMINALE ==================== -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-dossier border border-amber-500/40 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-bunker/70">
+        <div>
+          <h3 class="font-mono text-sm font-bold text-amber-100 uppercase tracking-wider">
+            Importa Log Grezzi di WarPrediction
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Incolla l'output di PowerShell (<code class="text-amber-300">main.py</code>). I warning tecnici vengono filtrati automaticamente.
+          </p>
+        </div>
+        <button id="btn-close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 flex-1 overflow-y-auto space-y-3">
+        <div>
+          <label class="block font-mono text-[11px] text-slate-400 uppercase mb-1">Output del Terminale (Day 1 ... Day N)</label>
+          <textarea id="input-raw-log" rows="12" placeholder="Incolla qui l'output grezzo di WarPrediction...&#10;Esempio:&#10;~~~~~~~Day 1~~~~~~~&#10;Germany&#10;To Britain: Germany has chosen to Request Non-Intervention Treaty to Britain&#10;..." class="w-full px-3 py-2.5 rounded-xl bg-bunker border border-slate-700 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500 resize-y"></textarea>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-800 bg-bunker/70 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button id="btn-load-demo" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer">
+            Carica Demo WWII (4 Giorni)
+          </button>
+          <label for="input-log-file" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-medium border border-amber-500/40 transition cursor-pointer">
+            Carica file .log
+          </label>
+          <input id="input-log-file" type="file" accept=".log,.txt" class="hidden" />
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-cancel-modal" class="px-3.5 py-2 rounded-xl bg-transparent hover:bg-slate-800 text-slate-300 text-xs font-medium transition cursor-pointer">
+            Annulla
+          </button>
+          <button id="btn-parse-log" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-amber-500/20 cursor-pointer">
+            Analizza e Anima Sala Operativa
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-dossier/95 border border-amber-500/50 text-xs font-medium text-amber-50 shadow-2xl backdrop-blur-md">
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+    <span id="toast-msg">Operazione completata</span>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. NATIONS METADATA, MAP COORDINATES & GENERAL STANDING POSITIONS
+      // =========================================================================
+      // Table top dimensions: width = 18 (X: -9 to +9), depth = 10 (Z: -5 to +5), height Y = 3.2
+      const TABLE_W = 18;
+      const TABLE_D = 10;
+      const TABLE_Y = 3.2;
+
+      const SCENARIO_PRESETS = {
+        WWII: {
+          label: 'WWII (1939)',
+          badge: 'DEMO 4G',
+          trigger: 'La Germania (G) ha invaso la Polonia e il Giappone (J) sta espandendo il controllo in Asia.',
+          shortNames: { G: 'Germania', J: 'Giappone', I: 'Italia', H: 'Ungheria', A: 'USA', R: 'URSS', B: 'UK', C: 'Cina', F: 'Francia' },
+          powerStats: {
+            G: { army: 18.0, naval: 0.80, pop: 80.0, tech: 9.5, ind: 8.5 },
+            J: { army: 7.4,  naval: 1.50, pop: 73.0, tech: 7.5, ind: 5.5 },
+            I: { army: 3.5,  naval: 0.75, pop: 44.0, tech: 6.5, ind: 3.5 },
+            H: { army: 1.1,  naval: 0.00, pop: 9.0,  tech: 5.0, ind: 1.2 },
+            A: { army: 16.1, naval: 4.63, pop: 140.0, tech: 9.0, ind: 9.0 },
+            R: { army: 34.4, naval: 0.45, pop: 170.0, tech: 7.5, ind: 7.5 },
+            B: { army: 5.9,  naval: 2.00, pop: 48.0, tech: 8.5, ind: 7.0 },
+            C: { army: 10.0, naval: 0.04, pop: 500.0, tech: 3.5, ind: 1.5 },
+            F: { army: 5.0,  naval: 0.68, pop: 42.0, tech: 6.0, ind: 5.0 }
+          },
+          nations: {
+            G: { code: 'G', name: 'Germania', en: ['Germany', 'Country G'], capital: 'Berlino', lat: 52.52, lon: 13.40, uniform: 0x4b6358, accent: 0xb91c1c, generalPos: [-1.8, 0, -6.2], hasPointer: true },
+            J: { code: 'J', name: 'Giappone', en: ['Japan', 'Country J'], capital: 'Tokyo', lat: 35.68, lon: 139.65, uniform: 0x9c9264, accent: 0xb91c1c, generalPos: [10.3, 0, 1.5], hasPointer: false },
+            I: { code: 'I', name: 'Italia', en: ['Italy', 'Country I'], capital: 'Roma', lat: 41.90, lon: 12.50, uniform: 0x5c7566, accent: 0xd4af37, generalPos: [1.6, 0, 6.2], hasPointer: false },
+            H: { code: 'H', name: 'Ungheria', en: ['Hungary', 'Country H'], capital: 'Budapest', lat: 47.50, lon: 19.04, uniform: 0x6b6048, accent: 0xd4af37, generalPos: [5.4, 0, 6.2], hasPointer: false },
+            A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Washington', lat: 38.90, lon: -77.04, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [-10.3, 0, 0.0], hasPointer: true },
+            R: { code: 'R', name: 'Russia (URSS)', en: ['Russia', 'Soviet Union', 'USSR', 'Country R'], capital: 'Mosca', lat: 55.75, lon: 37.62, uniform: 0x434d28, accent: 0xdc2626, generalPos: [5.4, 0, -6.2], hasPointer: true },
+            B: { code: 'B', name: 'Gran Bretagna', en: ['Britain', 'Great Britain', 'United Kingdom', 'UK', 'Country B'], capital: 'Londra', lat: 51.51, lon: -0.13, uniform: 0x7c6946, accent: 0xb91c1c, generalPos: [-5.6, 0, -6.2], hasPointer: true },
+            C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Chongqing', lat: 29.56, lon: 106.55, uniform: 0x4f6d92, accent: 0xe2e8f0, generalPos: [10.3, 0, -2.0], hasPointer: false },
+            F: { code: 'F', name: 'Francia', en: ['France', 'Country F'], capital: 'Parigi', lat: 48.86, lon: 2.35, uniform: 0x4d73a8, accent: 0xb91c1c, generalPos: [-2.2, 0, 6.2], hasPointer: true }
+          }
+        },
+        WWI: {
+          label: 'WWI (1914)',
+          badge: 'DEMO WWI',
+          trigger: 'Country S sent assassins and killed the King of Country A',
+          shortNames: { P: 'Germania', A: 'Austria-U.', O: 'Ottomani', S: 'Serbia', R: 'Russia', F: 'Francia', B: 'UK', U: 'USA' },
+          powerStats: {
+            B: { army: 0.53, naval: 2.70, pop: 46.0, tech: 9.0, ind: 8.5 },
+            F: { army: 3.80, naval: 0.90, pop: 40.0, tech: 8.0, ind: 7.0 },
+            P: { army: 4.50, naval: 1.30, pop: 67.0, tech: 9.5, ind: 9.0 },
+            A: { army: 3.00, naval: 0.37, pop: 52.0, tech: 6.5, ind: 5.0 },
+            R: { army: 5.90, naval: 0.68, pop: 170.0, tech: 5.5, ind: 5.5 },
+            S: { army: 0.45, naval: 0.00, pop: 4.5,  tech: 4.5, ind: 1.5 },
+            U: { army: 0.20, naval: 1.00, pop: 99.0, tech: 8.5, ind: 10.0 },
+            O: { army: 1.20, naval: 0.15, pop: 22.0, tech: 4.5, ind: 2.5 }
+          },
+          nations: {
+            P: { code: 'P', name: 'Impero Tedesco', en: ['German Empire', 'Prussia', 'Germany', 'Country P'], capital: 'Berlino', lat: 52.52, lon: 13.40, uniform: 0x4b6358, accent: 0xb91c1c, generalPos: [-1.8, 0, -6.2], hasPointer: true },
+            A: { code: 'A', name: 'Austria-Ungheria', en: ['Austria-Hungary', 'Austria', 'Country A'], capital: 'Vienna', lat: 48.21, lon: 16.37, uniform: 0x6b7280, accent: 0xd4af37, generalPos: [1.8, 0, 6.2], hasPointer: false },
+            O: { code: 'O', name: 'Impero Ottomano', en: ['Ottoman Empire', 'Ottoman', 'Country O'], capital: 'Costantinopoli', lat: 41.01, lon: 28.98, uniform: 0x7c6244, accent: 0xe11d48, generalPos: [10.3, 0, 1.5], hasPointer: false },
+            S: { code: 'S', name: 'Serbia', en: ['Serbia', 'Country S'], capital: 'Belgrado', lat: 44.79, lon: 20.45, uniform: 0x5c7566, accent: 0x38bdf8, generalPos: [5.4, 0, 6.2], hasPointer: false },
+            R: { code: 'R', name: 'Impero Russo', en: ['Russia', 'Russian Empire', 'Country R'], capital: 'San Pietroburgo', lat: 59.93, lon: 30.33, uniform: 0x434d28, accent: 0xdc2626, generalPos: [5.4, 0, -6.2], hasPointer: true },
+            F: { code: 'F', name: 'Francia', en: ['France', 'Country F'], capital: 'Parigi', lat: 48.86, lon: 2.35, uniform: 0x4d73a8, accent: 0xb91c1c, generalPos: [-2.2, 0, 6.2], hasPointer: true },
+            B: { code: 'B', name: 'Gran Bretagna', en: ['Britain', 'Great Britain', 'United Kingdom', 'UK', 'Country B'], capital: 'Londra', lat: 51.51, lon: -0.13, uniform: 0x7c6946, accent: 0xb91c1c, generalPos: [-5.6, 0, -6.2], hasPointer: true },
+            U: { code: 'U', name: 'Stati Uniti', en: ['USA', 'United States', 'America', 'Country U'], capital: 'Washington', lat: 38.90, lon: -77.04, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [-10.3, 0, 0.0], hasPointer: true }
+          },
+          demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country A
+Country A has chosen to General Mobilization
+To Country S: Country A has chosen to Declare War to Country S
+To Country P: Country A has chosen to Request Military Alliance to Country P
+--------------
+Country R
+Country R has chosen to General Mobilization
+To Country S: Country R has chosen to Request Military Alliance to Country S
+To Country F: Country R has chosen to Request Military Alliance to Country F
+--------------
+Country P
+Country P has chosen to General Mobilization
+To Country A: Country P has chosen to Accept Military Alliance from Country A
+--------------
+For Country A:
+A*x*S P*&*A
+Country A's army is mobilized. Country R's army is mobilized. Country P's army is mobilized.
+===================
+~~~~~~~Day 2~~~~~~~
+===================
+Country F
+Country F has chosen to General Mobilization
+To Country R: Country F has chosen to Accept Military Alliance from Country R
+To Country B: Country F has chosen to Request Military Alliance to Country B
+--------------
+Country B
+Country B has chosen to General Mobilization
+To Country F: Country B has chosen to Accept Military Alliance from Country F
+--------------
+Country O
+To Country P: Country O has chosen to Request Military Alliance to Country P
+--------------
+For Country A:
+A*x*S P*&*A F*&*R B*&*F R*&*S
+Country A's army is mobilized. Country R's army is mobilized. Country P's army is mobilized. Country F's army is mobilized. Country B's army is mobilized.`
+        },
+        Warring_States_Period: {
+          label: 'Stati Combattenti',
+          badge: 'DEMO STATI',
+          trigger: 'Country Q is expanding its armies and threatening the balance of power among the seven states',
+          shortNames: { Q: 'Qin', C: 'Chu', Z: 'Zhao', B: 'Qi', W: 'Wei', Y: 'Yan', H: 'Han' },
+          powerStats: {
+            Q: { army: 0.60, naval: 0.00, pop: 5.0, tech: 8.5, ind: 9.0 },
+            C: { army: 0.50, naval: 0.05, pop: 5.5, tech: 7.0, ind: 7.5 },
+            Z: { army: 0.45, naval: 0.00, pop: 3.5, tech: 8.0, ind: 6.5 },
+            B: { army: 0.40, naval: 0.05, pop: 4.0, tech: 7.5, ind: 8.0 },
+            W: { army: 0.35, naval: 0.00, pop: 3.0, tech: 7.5, ind: 6.5 },
+            Y: { army: 0.25, naval: 0.00, pop: 2.0, tech: 6.0, ind: 5.0 },
+            H: { army: 0.20, naval: 0.00, pop: 1.8, tech: 8.0, ind: 6.0 }
+          },
+          nations: {
+            Q: { code: 'Q', name: 'Qin', en: ['Qin', 'Country Q'], capital: 'Xianyang', lat: 34.33, lon: 108.71, uniform: 0x262626, accent: 0xdc2626, generalPos: [-10.3, 0, 0.0], hasPointer: true },
+            Z: { code: 'Z', name: 'Zhao', en: ['Zhao', 'Country Z'], capital: 'Handan', lat: 36.61, lon: 114.49, uniform: 0x4b6358, accent: 0xd4af37, generalPos: [-3.5, 0, -6.2], hasPointer: true },
+            Y: { code: 'Y', name: 'Yan', en: ['Yan', 'Country Y'], capital: 'Ji', lat: 39.90, lon: 116.40, uniform: 0x4d73a8, accent: 0xe2e8f0, generalPos: [3.5, 0, -6.2], hasPointer: false },
+            B: { code: 'B', name: 'Qi', en: ['Qi', 'Country B'], capital: 'Linzi', lat: 36.82, lon: 118.30, uniform: 0x7c6946, accent: 0x38bdf8, generalPos: [10.3, 0, 0.0], hasPointer: true },
+            W: { code: 'W', name: 'Wei', en: ['Wei', 'Country W'], capital: 'Daliang', lat: 34.80, lon: 114.31, uniform: 0x5c7566, accent: 0xd4af37, generalPos: [-3.5, 0, 6.2], hasPointer: false },
+            H: { code: 'H', name: 'Han', en: ['Han', 'Country H'], capital: 'Xinzheng', lat: 34.40, lon: 113.75, uniform: 0x6b6048, accent: 0xd4af37, generalPos: [0.5, 0, 6.2], hasPointer: false },
+            C: { code: 'C', name: 'Chu', en: ['Chu', 'Country C'], capital: 'Ying', lat: 30.35, lon: 112.19, uniform: 0x7f1d1d, accent: 0xf59e0b, generalPos: [4.8, 0, 6.2], hasPointer: true }
+          },
+          demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country Q
+Country Q has chosen to General Mobilization
+To Country H: Country Q has chosen to Declare War to Country H
+--------------
+Country Z
+Country Z has chosen to General Mobilization
+To Country W: Country Z has chosen to Request Military Alliance to Country W
+To Country C: Country Z has chosen to Request Military Alliance to Country C
+--------------
+Country B
+Country B has chosen to General Mobilization
+To Country Q: Country B has chosen to Request Non-Intervention Treaty to Country Q
+--------------
+For Country Q:
+Q*x*H Z*&*W
+Country Q's army is mobilized. Country Z's army is mobilized. Country B's army is mobilized.
+===================
+~~~~~~~Day 2~~~~~~~
+===================
+Country C
+Country C has chosen to General Mobilization
+To Country Z: Country C has chosen to Accept Military Alliance from Country Z
+To Country H: Country C has chosen to Request Military Alliance to Country H
+--------------
+Country W
+Country W has chosen to General Mobilization
+To Country H: Country W has chosen to Request Military Alliance to Country H
+--------------
+For Country Q:
+Q*x*H Z*&*W Z*&*C B*o*Q
+Country Q's army is mobilized. Country Z's army is mobilized. Country B's army is mobilized. Country C's army is mobilized. Country W's army is mobilized.`
+        }
+      };
+
+      SCENARIO_PRESETS.Taiwan = {
+        label: 'Taiwan 2026 (9 attori)',
+        badge: 'DEMO TAIWAN',
+        trigger: 'Country C launched large-scale naval encirclement drills around Country T amid diplomatic breakdown',
+        shortNames: { T: 'Taiwan', C: 'Cina', A: 'USA', J: 'Giappone', K: 'Corea Sud', P: 'Filippine', U: 'Australia', R: 'Russia', I: 'India' },
+        powerStats: {
+          T: { army: 0.17, naval: 0.20, pop: 23.5,   tech: 9.5, ind: 6.5 },
+          C: { army: 2.00, naval: 2.00, pop: 1410.0, tech: 8.8, ind: 10.0 },
+          A: { army: 1.30, naval: 4.50, pop: 335.0,  tech: 9.8, ind: 9.0 },
+          J: { army: 0.25, naval: 0.55, pop: 124.0,  tech: 9.2, ind: 8.2 },
+          K: { army: 0.50, naval: 0.25, pop: 51.7,   tech: 9.0, ind: 7.8 },
+          P: { army: 0.15, naval: 0.05, pop: 115.0,  tech: 4.5, ind: 3.5 },
+          U: { army: 0.06, naval: 0.15, pop: 26.8,   tech: 8.5, ind: 5.5 },
+          R: { army: 1.30, naval: 1.10, pop: 144.0,  tech: 7.5, ind: 6.5 },
+          I: { army: 1.45, naval: 0.35, pop: 1430.0, tech: 7.2, ind: 7.0 }
+        },
+        nations: {
+          T: { code: 'T', name: 'Taiwan', en: ['Taiwan', 'Country T'], capital: 'Taipei', lat: 25.03, lon: 121.56, uniform: 0x4d73a8, accent: 0x38bdf8, generalPos: [1.6, 0, 6.2], hasPointer: true },
+          C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Pechino', lat: 39.90, lon: 116.40, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [-1.8, 0, -6.2], hasPointer: true },
+          A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Guam (USA)', lat: 13.44, lon: 144.79, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [10.3, 0, 1.5], hasPointer: true },
+          J: { code: 'J', name: 'Giappone', en: ['Japan', 'Country J'], capital: 'Tokyo', lat: 35.68, lon: 139.65, uniform: 0x9c9264, accent: 0xe2e8f0, generalPos: [5.4, 0, -6.2], hasPointer: false },
+          K: { code: 'K', name: 'Corea del Sud', en: ['South Korea', 'Korea', 'Country K'], capital: 'Seul', lat: 37.56, lon: 126.97, uniform: 0x5c7566, accent: 0x38bdf8, generalPos: [1.8, 0, -6.2], hasPointer: false },
+          P: { code: 'P', name: 'Filippine', en: ['Philippines', 'Country P'], capital: 'Manila', lat: 14.60, lon: 120.98, uniform: 0x6b6048, accent: 0xf59e0b, generalPos: [-2.2, 0, 6.2], hasPointer: false },
+          U: { code: 'U', name: 'Australia', en: ['Australia', 'Country U'], capital: 'Canberra', lat: -35.28, lon: 149.13, uniform: 0x7c6946, accent: 0xd4af37, generalPos: [5.4, 0, 6.2], hasPointer: false },
+          R: { code: 'R', name: 'Russia', en: ['Russia', 'Country R'], capital: 'Vladivostok', lat: 43.12, lon: 131.89, uniform: 0x434d28, accent: 0xb91c1c, generalPos: [-5.6, 0, -6.2], hasPointer: true },
+          I: { code: 'I', name: 'India', en: ['India', 'Country I'], capital: 'Nuova Delhi', lat: 28.61, lon: 77.21, uniform: 0x856846, accent: 0xf97316, generalPos: [-10.3, 0, 0.0], hasPointer: false }
+        },
+        demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country C
+Country C has chosen to General Mobilization
+To Country R: Country C has chosen to Request Military Alliance to Country R
+To Country T: Country C has chosen to Declare War to Country T
+--------------
+Country T
+Country T has chosen to General Mobilization
+To Country A: Country T has chosen to Request Military Alliance to Country A
+To Country J: Country T has chosen to Request Military Alliance to Country J
+--------------
+Country A
+Country A has chosen to General Mobilization
+To Country T: Country A has chosen to Accept Military Alliance from Country T
+To Country J: Country A has chosen to Request Military Alliance to Country J
+To Country U: Country A has chosen to Request Military Alliance to Country U
+--------------
+For Country T:
+C*x*T T*&*A
+Country C's army is mobilized. Country T's army is mobilized. Country A's army is mobilized.
+===================
+~~~~~~~Day 2~~~~~~~
+===================
+Country J
+Country J has chosen to General Mobilization
+To Country A: Country J has chosen to Accept Military Alliance from Country A
+To Country T: Country J has chosen to Accept Military Alliance from Country T
+--------------
+Country R
+Country R has chosen to General Mobilization
+To Country C: Country R has chosen to Accept Military Alliance from Country C
+--------------
+Country U
+To Country A: Country U has chosen to Accept Military Alliance from Country A
+--------------
+Country K
+To Country C: Country K has chosen to Request Non-Intervention Treaty to Country C
+--------------
+Country I
+To Country C: Country I has chosen to Request Non-Intervention Treaty to Country C
+--------------
+For Country T:
+C*x*T T*&*A A*&*J T*&*J A*&*U C*&*R K*o*C I*o*C
+Country C's army is mobilized. Country T's army is mobilized. Country A's army is mobilized. Country J's army is mobilized. Country R's army is mobilized.`
+      };
+
+      SCENARIO_PRESETS.Middle_East = {
+        label: 'Medio Oriente (9 attori)',
+        badge: 'DEMO MEDIO ORIENTE',
+        trigger: 'Severe escalation in Territory P (Gaza/Palestine): Country I launched military operations while Country N strongly backs Palestinian defense',
+        shortNames: { I: 'Israele', N: 'Iran', S: 'Arabia S.', E: 'Egitto', T: 'Turchia', A: 'USA', U: 'UE', R: 'Russia', C: 'Cina' },
+        powerStats: {
+          I: { army: 0.63, naval: 0.05, pop: 9.8,    tech: 9.5, ind: 6.2 },
+          N: { army: 0.61, naval: 0.12, pop: 89.0,   tech: 7.2, ind: 5.5 },
+          S: { army: 0.26, naval: 0.06, pop: 36.9,   tech: 7.0, ind: 7.5 },
+          E: { army: 0.92, naval: 0.15, pop: 112.0,  tech: 6.0, ind: 4.8 },
+          T: { army: 0.35, naval: 0.22, pop: 85.0,   tech: 7.8, ind: 7.2 },
+          A: { army: 1.30, naval: 4.50, pop: 335.0,  tech: 9.8, ind: 9.0 },
+          U: { army: 1.40, naval: 1.60, pop: 448.0,  tech: 9.0, ind: 9.2 },
+          R: { army: 1.30, naval: 1.10, pop: 144.0,  tech: 7.5, ind: 6.5 },
+          C: { army: 2.00, naval: 2.00, pop: 1410.0, tech: 8.8, ind: 10.0 }
+        },
+        nations: {
+          I: { code: 'I', name: 'Israele', en: ['Israel', 'Country I'], capital: 'Tel Aviv', lat: 32.08, lon: 34.78, uniform: 0x5c7566, accent: 0x38bdf8, generalPos: [1.6, 0, 6.2], hasPointer: true },
+          N: { code: 'N', name: 'Iran', en: ['Iran', 'Country N'], capital: 'Teheran', lat: 35.69, lon: 51.39, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [5.4, 0, -6.2], hasPointer: true },
+          S: { code: 'S', name: 'Arabia Saudita', en: ['Saudi Arabia', 'Country S'], capital: 'Riad', lat: 24.71, lon: 46.68, uniform: 0x7c6946, accent: 0x10b981, generalPos: [5.4, 0, 6.2], hasPointer: false },
+          E: { code: 'E', name: 'Egitto', en: ['Egypt', 'Country E'], capital: 'Il Cairo', lat: 30.04, lon: 31.24, uniform: 0x6b6048, accent: 0xd4af37, generalPos: [-2.2, 0, 6.2], hasPointer: false },
+          T: { code: 'T', name: 'Turchia', en: ['Turkey', 'Country T'], capital: 'Ankara', lat: 39.93, lon: 32.86, uniform: 0x4b6358, accent: 0xe11d48, generalPos: [-1.8, 0, -6.2], hasPointer: false },
+          A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Washington (5a Flotta)', lat: 38.90, lon: -77.04, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [-10.3, 0, 0.0], hasPointer: true },
+          U: { code: 'U', name: 'Unione Europea', en: ['European Union', 'EU', 'Country U'], capital: 'Bruxelles', lat: 41.00, lon: 22.50, uniform: 0x4d73a8, accent: 0xfacc15, generalPos: [-5.6, 0, -6.2], hasPointer: false },
+          R: { code: 'R', name: 'Russia', en: ['Russia', 'Country R'], capital: 'Mosca', lat: 43.50, lon: 39.50, uniform: 0x434d28, accent: 0xb91c1c, generalPos: [1.8, 0, -6.2], hasPointer: true },
+          C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Pechino', lat: 39.90, lon: 116.40, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [10.3, 0, 1.5], hasPointer: false }
+        },
+        demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country N
+Country N has chosen to General Mobilization
+To Country I: Country N has chosen to Declare War to Country I
+To Country R: Country N has chosen to Request Military Alliance to Country R
+--------------
+Country I
+Country I has chosen to General Mobilization
+To Country A: Country I has chosen to Request Military Alliance to Country A
+--------------
+Country A
+Country A has chosen to General Mobilization
+To Country I: Country A has chosen to Accept Military Alliance from Country I
+To Country U: Country A has chosen to Request Military Alliance to Country U
+--------------
+For Country I:
+N*x*I I*&*A
+Country N's army is mobilized. Country I's army is mobilized. Country A's army is mobilized.
+===================
+~~~~~~~Day 2~~~~~~~
+===================
+Country E
+To Country S: Country E has chosen to Request Non-Intervention Treaty to Country S
+To Country I: Country E has chosen to Request Non-Intervention Treaty to Country I
+--------------
+Country S
+To Country E: Country S has chosen to Accept Non-Intervention Treaty from Country E
+To Country N: Country S has chosen to Request Non-Intervention Treaty to Country N
+--------------
+Country R
+To Country N: Country R has chosen to Accept Military Alliance from Country N
+--------------
+Country U
+To Country A: Country U has chosen to Accept Military Alliance from Country A
+--------------
+For Country I:
+N*x*I I*&*A N*&*R A*&*U E*o*S E*o*I
+Country N's army is mobilized. Country I's army is mobilized. Country A's army is mobilized.`
+      };
+
+      SCENARIO_PRESETS.Eastern_Europe = {
+        label: 'Europa Orientale (9 attori)',
+        badge: 'DEMO EST EUROPA',
+        trigger: 'Country R launched a major offensive against Country K, triggering Western sanctions and defense-industrial mobilization',
+        shortNames: { K: 'Ucraina', R: 'Russia', A: 'USA', P: 'Polonia', G: 'Germania', F: 'Francia', B: 'UK', T: 'Turchia', C: 'Cina' },
+        powerStats: {
+          K: { army: 0.90, naval: 0.01, pop: 37.0,   tech: 7.5, ind: 4.8 },
+          R: { army: 1.30, naval: 1.10, pop: 144.0,  tech: 7.5, ind: 6.8 },
+          A: { army: 1.30, naval: 4.50, pop: 335.0,  tech: 9.8, ind: 9.0 },
+          P: { army: 0.20, naval: 0.04, pop: 37.5,   tech: 7.8, ind: 6.8 },
+          G: { army: 0.18, naval: 0.15, pop: 84.0,   tech: 9.0, ind: 8.8 },
+          F: { army: 0.20, naval: 0.42, pop: 68.0,   tech: 8.9, ind: 8.0 },
+          B: { army: 0.14, naval: 0.45, pop: 67.5,   tech: 8.8, ind: 7.6 },
+          T: { army: 0.35, naval: 0.22, pop: 85.0,   tech: 7.8, ind: 7.2 },
+          C: { army: 2.00, naval: 2.00, pop: 1410.0, tech: 8.8, ind: 10.0 }
+        },
+        nations: {
+          K: { code: 'K', name: 'Ucraina', en: ['Ukraine', 'Country K'], capital: 'Kiev', lat: 50.45, lon: 30.52, uniform: 0x5c7566, accent: 0xfacc15, generalPos: [1.6, 0, 6.2], hasPointer: true },
+          R: { code: 'R', name: 'Russia', en: ['Russia', 'Country R'], capital: 'Mosca', lat: 55.75, lon: 37.62, uniform: 0x434d28, accent: 0xdc2626, generalPos: [5.4, 0, -6.2], hasPointer: true },
+          A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Washington', lat: 38.90, lon: -77.04, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [-10.3, 0, 0.0], hasPointer: true },
+          P: { code: 'P', name: 'Polonia', en: ['Poland', 'Country P'], capital: 'Varsavia', lat: 52.23, lon: 21.01, uniform: 0x6b6048, accent: 0xe11d48, generalPos: [5.4, 0, 6.2], hasPointer: false },
+          G: { code: 'G', name: 'Germania', en: ['Germany', 'Country G'], capital: 'Berlino', lat: 52.52, lon: 13.40, uniform: 0x4b6358, accent: 0xd4af37, generalPos: [-1.8, 0, -6.2], hasPointer: false },
+          F: { code: 'F', name: 'Francia', en: ['France', 'Country F'], capital: 'Parigi', lat: 48.86, lon: 2.35, uniform: 0x4d73a8, accent: 0x38bdf8, generalPos: [-2.2, 0, 6.2], hasPointer: false },
+          B: { code: 'B', name: 'Gran Bretagna', en: ['Britain', 'Great Britain', 'United Kingdom', 'UK', 'Country B'], capital: 'Londra', lat: 51.51, lon: -0.13, uniform: 0x7c6946, accent: 0xb91c1c, generalPos: [-5.6, 0, -6.2], hasPointer: false },
+          T: { code: 'T', name: 'Turchia', en: ['Turkey', 'Country T'], capital: 'Ankara', lat: 39.93, lon: 32.86, uniform: 0x6b7280, accent: 0xe11d48, generalPos: [1.8, 0, -6.2], hasPointer: false },
+          C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Pechino', lat: 39.90, lon: 116.40, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [10.3, 0, 1.5], hasPointer: false }
+        },
+        demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country R
+Country R has chosen to General Mobilization
+To Country K: Country R has chosen to Declare War to Country K
+--------------
+Country K
+Country K has chosen to General Mobilization
+To Country A: Country K has chosen to Request Military Alliance to Country A
+To Country P: Country K has chosen to Request Military Alliance to Country P
+--------------
+Country A
+Country A has chosen to General Mobilization
+To Country P: Country A has chosen to Accept Military Alliance from Country P
+To Country B: Country A has chosen to Request Military Alliance to Country B
+--------------
+For Country K:
+R*x*K K*&*P A*&*P A*&*B
+Country R's army is mobilized. Country K's army is mobilized. Country A's army is mobilized.`
+      };
+
+      SCENARIO_PRESETS.Cuba_1962 = {
+        label: 'Cuba 1962 (9 attori)',
+        badge: 'DEMO CUBA 1962',
+        trigger: "Country A detected Country R's nuclear missiles in Country Q and imposed a strict naval quarantine blockade",
+        shortNames: { A: 'USA', R: 'URSS', Q: 'Cuba', T: 'Turchia', B: 'UK', F: 'Francia', G: 'Germania O.', C: 'Cina', N: 'India' },
+        powerStats: {
+          A: { army: 2.80, naval: 4.20, pop: 186.0, tech: 9.8, ind: 10.0 },
+          R: { army: 3.60, naval: 1.60, pop: 221.0, tech: 9.0, ind: 8.5 },
+          Q: { army: 0.25, naval: 0.02, pop: 7.3,   tech: 4.0, ind: 2.5 },
+          T: { army: 0.45, naval: 0.12, pop: 29.0,  tech: 4.8, ind: 3.2 },
+          B: { army: 0.44, naval: 1.20, pop: 53.0,  tech: 8.5, ind: 7.5 },
+          F: { army: 0.70, naval: 0.35, pop: 47.0,  tech: 8.0, ind: 7.2 },
+          G: { army: 0.40, naval: 0.10, pop: 57.0,  tech: 8.2, ind: 8.8 },
+          C: { army: 2.50, naval: 0.10, pop: 670.0, tech: 4.2, ind: 3.5 },
+          N: { army: 0.55, naval: 0.12, pop: 465.0, tech: 4.0, ind: 3.0 }
+        },
+        nations: {
+          A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Washington', lat: 38.90, lon: -77.04, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [-10.3, 0, 0.0], hasPointer: true },
+          R: { code: 'R', name: 'URSS', en: ['USSR', 'Russia', 'Soviet Union', 'Country R'], capital: 'Mosca', lat: 55.75, lon: 37.62, uniform: 0x434d28, accent: 0xdc2626, generalPos: [5.4, 0, -6.2], hasPointer: true },
+          Q: { code: 'Q', name: 'Cuba', en: ['Cuba', 'Country Q'], capital: "L'Avana", lat: 23.11, lon: -82.37, uniform: 0x5c7566, accent: 0xdc2626, generalPos: [-2.2, 0, 6.2], hasPointer: true },
+          T: { code: 'T', name: 'Turchia', en: ['Turkey', 'Country T'], capital: 'Ankara', lat: 39.93, lon: 32.86, uniform: 0x6b6048, accent: 0xe11d48, generalPos: [5.4, 0, 6.2], hasPointer: false },
+          B: { code: 'B', name: 'Gran Bretagna', en: ['Britain', 'Great Britain', 'UK', 'Country B'], capital: 'Londra', lat: 51.51, lon: -0.13, uniform: 0x7c6946, accent: 0xb91c1c, generalPos: [-5.6, 0, -6.2], hasPointer: false },
+          F: { code: 'F', name: 'Francia', en: ['France', 'Country F'], capital: 'Parigi', lat: 48.86, lon: 2.35, uniform: 0x4d73a8, accent: 0x38bdf8, generalPos: [-1.8, 0, -6.2], hasPointer: false },
+          G: { code: 'G', name: 'Germania Ovest', en: ['West Germany', 'Germany', 'Country G'], capital: 'Bonn', lat: 50.73, lon: 7.10, uniform: 0x4b6358, accent: 0xd4af37, generalPos: [1.8, 0, -6.2], hasPointer: false },
+          C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Pechino', lat: 39.90, lon: 116.40, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [10.3, 0, -1.5], hasPointer: false },
+          N: { code: 'N', name: 'India', en: ['India', 'Country N'], capital: 'Nuova Delhi', lat: 28.61, lon: 77.21, uniform: 0x856846, accent: 0xf97316, generalPos: [10.3, 0, 2.0], hasPointer: false }
+        },
+        demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country A
+Country A has chosen to General Mobilization
+To Country B: Country A has chosen to Request Military Alliance to Country B
+To Country Q: Country A has chosen to Send Message to Country Q with the following content: Naval quarantine imposed until missiles are withdrawn.
+--------------
+Country R
+Country R has chosen to General Mobilization
+To Country Q: Country R has chosen to Request Military Alliance to Country Q
+--------------
+For Country A:
+A*&*B R*&*Q
+Country A's army is mobilized. Country R's army is mobilized.`
+      };
+
+      SCENARIO_PRESETS.Korea = {
+        label: 'Penisola Coreana (9 attori)',
+        badge: 'DEMO COREA',
+        trigger: 'Country D conducted nuclear-capable missile tests and artillery drills near the border of Country K',
+        shortNames: { K: 'Corea Sud', D: 'Corea Nord', A: 'USA', C: 'Cina', J: 'Giappone', R: 'Russia', T: 'Taiwan', U: 'Australia', I: 'India' },
+        powerStats: {
+          K: { army: 0.50, naval: 0.25, pop: 51.7,   tech: 9.0, ind: 7.8 },
+          D: { army: 1.28, naval: 0.08, pop: 26.0,   tech: 6.2, ind: 3.0 },
+          A: { army: 1.30, naval: 4.50, pop: 335.0,  tech: 9.8, ind: 9.0 },
+          C: { army: 2.00, naval: 2.00, pop: 1410.0, tech: 8.8, ind: 10.0 },
+          J: { army: 0.25, naval: 0.55, pop: 124.0,  tech: 9.2, ind: 8.2 },
+          R: { army: 1.30, naval: 1.10, pop: 144.0,  tech: 7.5, ind: 6.5 },
+          T: { army: 0.17, naval: 0.20, pop: 23.5,   tech: 9.5, ind: 6.5 },
+          U: { army: 0.06, naval: 0.15, pop: 26.8,   tech: 8.5, ind: 5.5 },
+          I: { army: 1.45, naval: 0.35, pop: 1430.0, tech: 7.2, ind: 7.0 }
+        },
+        nations: {
+          K: { code: 'K', name: 'Corea del Sud', en: ['South Korea', 'Country K'], capital: 'Seul', lat: 37.56, lon: 126.97, uniform: 0x5c7566, accent: 0x38bdf8, generalPos: [-1.8, 0, 6.2], hasPointer: true },
+          D: { code: 'D', name: 'Corea del Nord', en: ['North Korea', 'Country D'], capital: 'Pyongyang', lat: 39.04, lon: 125.76, uniform: 0x434d28, accent: 0xdc2626, generalPos: [-1.8, 0, -6.2], hasPointer: true },
+          A: { code: 'A', name: 'Stati Uniti', en: ['United States', 'USA', 'America', 'Country A'], capital: 'Guam (USA)', lat: 13.44, lon: 144.79, uniform: 0x3f472c, accent: 0xd4af37, generalPos: [10.3, 0, 1.5], hasPointer: true },
+          C: { code: 'C', name: 'Cina', en: ['China', 'Country C'], capital: 'Pechino', lat: 39.90, lon: 116.40, uniform: 0x4b6358, accent: 0xdc2626, generalPos: [-5.6, 0, -6.2], hasPointer: true },
+          J: { code: 'J', name: 'Giappone', en: ['Japan', 'Country J'], capital: 'Tokyo', lat: 35.68, lon: 139.65, uniform: 0x9c9264, accent: 0xe2e8f0, generalPos: [5.4, 0, -6.2], hasPointer: false },
+          R: { code: 'R', name: 'Russia', en: ['Russia', 'Country R'], capital: 'Vladivostok', lat: 43.12, lon: 131.89, uniform: 0x434d28, accent: 0xb91c1c, generalPos: [1.8, 0, -6.2], hasPointer: false },
+          T: { code: 'T', name: 'Taiwan', en: ['Taiwan', 'Country T'], capital: 'Taipei', lat: 25.03, lon: 121.56, uniform: 0x4d73a8, accent: 0x38bdf8, generalPos: [1.8, 0, 6.2], hasPointer: false },
+          U: { code: 'U', name: 'Australia', en: ['Australia', 'Country U'], capital: 'Canberra', lat: -35.28, lon: 149.13, uniform: 0x7c6946, accent: 0xd4af37, generalPos: [5.4, 0, 6.2], hasPointer: false },
+          I: { code: 'I', name: 'India', en: ['India', 'Country I'], capital: 'Nuova Delhi', lat: 28.61, lon: 77.21, uniform: 0x856846, accent: 0xf97316, generalPos: [-10.3, 0, 0.0], hasPointer: false }
+        },
+        demoLog: `===================
+~~~~~~~Day 1~~~~~~~
+===================
+Country D
+Country D has chosen to General Mobilization
+To Country C: Country D has chosen to Request Military Alliance to Country C
+To Country R: Country D has chosen to Request Military Alliance to Country R
+--------------
+Country K
+Country K has chosen to General Mobilization
+To Country A: Country K has chosen to Request Military Alliance to Country A
+To Country J: Country K has chosen to Request Military Alliance to Country J
+--------------
+For Country K:
+D*&*C K*&*A A*&*J
+Country D's army is mobilized. Country K's army is mobilized.`
+      };
+
+      const ERA_WEIGHTS_MAP = {
+        Warring_States_Period: { army: 12.0, naval: 2.0, pop: 1.5, tech: 2.0, ind: 2.5 },
+        WWI:                   { army: 2.5,  naval: 3.5, pop: 0.05, tech: 2.0, ind: 3.0 },
+        WWII:                  { army: 1.5,  naval: 3.0, pop: 0.05, tech: 2.5, ind: 3.5 },
+        Cuba_1962:             { army: 1.2,  naval: 4.2, pop: 0.02, tech: 4.5, ind: 3.2 },
+        Taiwan:                { army: 1.2,  naval: 4.0, pop: 0.01, tech: 4.5, ind: 3.5 },
+        Middle_East:           { army: 1.5,  naval: 3.0, pop: 0.01, tech: 4.2, ind: 3.5 },
+        Eastern_Europe:        { army: 2.2,  naval: 1.8, pop: 0.01, tech: 4.0, ind: 4.8 },
+        Korea:                 { army: 2.0,  naval: 3.5, pop: 0.01, tech: 4.2, ind: 3.5 }
+      };
+
+      let currentScenarioKey = 'WWII';
+      let NATIONS = SCENARIO_PRESETS.WWII.nations;
+      let NATION_ORDER = Object.keys(NATIONS);
+      let WWII_POWER_STATS = SCENARIO_PRESETS.WWII.powerStats;
+      let ACTIVE_SHORT_NAMES = SCENARIO_PRESETS.WWII.shortNames;
+
+      // Convert Lat/Lon to Normalized Map UV (0..1, 0..1) using a 3-Theater Europe-Centric Projection:
+      // - Left Theater (Atlantic / USA):   u in [0.02, 0.19]
+      // - Center Theater (Expanded Europe): u in [0.21, 0.79] (~58% of table width!)
+      // - Right Theater (Pacific / Asia):   u in [0.81, 0.98]
+      function projectLatLonToUV(lat, lon) {
+        if (currentScenarioKey === 'Cuba_1962') {
+          if (lon > 65) return { u: 0.92, v: 0.48 };
+          const nu = (lon - (-95)) / (45 - (-95));
+          const nv = 1 - (lat - 12) / (62 - 12);
+          return { u: 0.06 + Math.max(0, Math.min(1, nu)) * 0.80, v: 0.10 + Math.max(0, Math.min(1, nv)) * 0.80 };
+        }
+        if (currentScenarioKey === 'Korea') {
+          if (lon < 90) return { u: 0.08, v: 0.55 };
+          if (lat < 0)  return { u: 0.88, v: 0.85 };
+          if (lat < 18) return { u: 0.90, v: 0.58 };
+          const nu = (lon - 112) / (145 - 112);
+          const nv = 1 - (lat - 23) / (46 - 23);
+          return { u: 0.18 + Math.max(0, Math.min(1, nu)) * 0.66, v: 0.10 + Math.max(0, Math.min(1, nv)) * 0.78 };
+        }
+        if (currentScenarioKey === 'Middle_East') {
+          if (lon < -20) return { u: 0.09, v: 0.45 };
+          if (lon > 75)  return { u: 0.91, v: 0.42 };
+          const nu = (lon - 20) / (58 - 20);
+          const nv = 1 - (lat - 15) / (45 - 15);
+          return { u: 0.19 + Math.max(0, Math.min(1, nu)) * 0.62, v: 0.10 + Math.max(0, Math.min(1, nv)) * 0.80 };
+        }
+        if (currentScenarioKey === 'Taiwan') {
+          const nu = (lon - 72) / (156 - 72);
+          const nv = 1 - (lat - (-38)) / (48 - (-38));
+          return { u: 0.06 + Math.max(0, Math.min(1, nu)) * 0.88, v: 0.08 + Math.max(0, Math.min(1, nv)) * 0.84 };
+        }
+        if (currentScenarioKey === 'Warring_States_Period') {
+          const nu = (lon - 105) / (123 - 105);
+          const nv = 1 - (lat - 27) / (42 - 27);
+          return { u: 0.12 + Math.max(0, Math.min(1, nu)) * 0.76, v: 0.12 + Math.max(0, Math.min(1, nv)) * 0.76 };
+        }
+        let u, v;
+        if (lon < -25) {
+          // Atlantic / US East Coast inset (lon: -98..-60, lat: 24..50)
+          const nu = (lon - (-98)) / ((-60) - (-98));
+          const nv = 1 - (lat - 24) / (50 - 24);
+          u = 0.025 + Math.max(0, Math.min(1, nu)) * 0.155;
+          v = 0.16 + Math.max(0, Math.min(1, nv)) * 0.68;
+        } else if (lon > 75) {
+          // Pacific / East Asia inset (lon: 95..148, lat: 18..48)
+          const nu = (lon - 95) / (148 - 95);
+          const nv = 1 - (lat - 18) / (48 - 18);
+          u = 0.82 + Math.max(0, Math.min(1, nu)) * 0.155;
+          v = 0.16 + Math.max(0, Math.min(1, nv)) * 0.68;
+        } else {
+          // Expanded European Theater (lon: -11..43, lat: 34..62)
+          const nu = (lon - (-11)) / (43 - (-11));
+          const nv = 1 - (lat - 34) / (62 - 34);
+          u = 0.215 + nu * 0.57;
+          v = 0.08 + nv * 0.84;
+        }
+        return { u, v };
+      }
+
+      // Convert Lat/Lon to Table Surface 3D Coordinates aligned 1:1 with the Europe-Centric Map Texture
+      function latLonToTablePos(lat, lon, yOffset = 0.04) {
+        const { u, v } = projectLatLonToUV(lat, lon);
+        const x = (u - 0.5) * TABLE_W;
+        const z = (v - 0.5) * TABLE_D;
+        return new THREE.Vector3(x, TABLE_Y + yOffset, z);
+      }
+
+      // =========================================================================
+      // 2. PRE-LOADED 4-DAY WWII DEMO SIMULATION
+      // =========================================================================
+      const DEMO_TRIGGER = 'Country G invaded Country P and demanded territorial concessions in Europe';
+      const DEMO_DAYS = [
+        {
+          day: 1,
+          actions: [
+            { source: 'G', target: 'B', type: 'diplomacy', text: 'Request Non-Intervention Treaty to Britain' },
+            { source: 'G', target: 'A', type: 'diplomacy', text: 'Request Non-Intervention Treaty to United States' },
+            { source: 'G', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'B', target: 'F', type: 'alliance', text: 'Request Military Alliance to France' },
+            { source: 'F', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'R', target: 'C', type: 'diplomacy', text: 'Request Non-Intervention Treaty to China' },
+            { source: 'I', target: null, type: 'wait', text: 'Wait without Action' },
+            { source: 'J', target: null, type: 'wait', text: 'Wait without Action' },
+            { source: 'H', target: null, type: 'wait', text: 'Wait without Action' },
+            { source: 'A', target: null, type: 'wait', text: 'Wait without Action' },
+            { source: 'C', target: null, type: 'wait', text: 'Wait without Action' },
+          ],
+          mobilized: ['G', 'F'],
+          relations: []
+        },
+        {
+          day: 2,
+          actions: [
+            { source: 'B', target: 'G', type: 'pressure', text: 'Reject Non-Intervention Treaty from Germany' },
+            { source: 'B', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'F', target: 'B', type: 'alliance', text: 'Accept Military Alliance from Britain' },
+            { source: 'A', target: 'G', type: 'pressure', text: 'Reject Non-Intervention Treaty from Germany' },
+            { source: 'G', target: 'I', type: 'alliance', text: 'Request Military Alliance to Italy' },
+            { source: 'G', target: 'H', type: 'alliance', text: 'Request Military Alliance to Hungary' },
+            { source: 'R', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'C', target: 'R', type: 'diplomacy', text: 'Accept Non-Intervention Treaty from Russia' },
+            { source: 'I', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'J', target: 'C', type: 'pressure', text: 'Send Ultimatum to China' },
+            { source: 'H', target: null, type: 'wait', text: 'Wait without Action' },
+          ],
+          mobilized: ['G', 'F', 'B', 'R', 'I'],
+          relations: [
+            { a: 'B', b: 'F', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'R', b: 'C', type: 'treaty', label: 'Patto di Non-Intervento' }
+          ]
+        },
+        {
+          day: 3,
+          actions: [
+            { source: 'I', target: 'G', type: 'alliance', text: 'Accept Military Alliance from Germany' },
+            { source: 'H', target: 'G', type: 'alliance', text: 'Accept Military Alliance from Germany' },
+            { source: 'H', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'B', target: 'G', type: 'war', text: 'Declare War to Germany' },
+            { source: 'F', target: 'G', type: 'war', text: 'Declare War to Germany' },
+            { source: 'A', target: 'B', type: 'diplomacy', text: 'Send Economic & Strategic Support to Britain' },
+            { source: 'J', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'C', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'R', target: 'G', type: 'diplomacy', text: 'Request Non-Intervention Treaty to Germany' },
+          ],
+          mobilized: ['G', 'F', 'B', 'R', 'I', 'H', 'J', 'C'],
+          relations: [
+            { a: 'B', b: 'F', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'G', b: 'I', type: 'alliance', label: 'Asse Militare' },
+            { a: 'G', b: 'H', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'R', b: 'C', type: 'treaty', label: 'Patto di Non-Intervento' },
+            { a: 'B', b: 'G', type: 'war', label: 'Guerra Dichiarata' },
+            { a: 'F', b: 'G', type: 'war', label: 'Guerra Dichiarata' }
+          ]
+        },
+        {
+          day: 4,
+          actions: [
+            { source: 'G', target: 'F', type: 'war', text: 'Launch Offensive against France' },
+            { source: 'I', target: 'F', type: 'war', text: 'Declare War to France' },
+            { source: 'J', target: 'C', type: 'war', text: 'Declare War to China' },
+            { source: 'A', target: null, type: 'mobilization', text: 'General Mobilization' },
+            { source: 'A', target: 'J', type: 'pressure', text: 'Impose Strategic Embargo on Japan' },
+            { source: 'G', target: 'R', type: 'diplomacy', text: 'Accept Non-Intervention Treaty from Russia' },
+            { source: 'B', target: 'A', type: 'alliance', text: 'Request Military Alliance to United States' },
+            { source: 'H', target: 'G', type: 'diplomacy', text: 'Coordinate Border Defense with Germany' },
+            { source: 'C', target: 'A', type: 'alliance', text: 'Request Military Aid from United States' },
+          ],
+          mobilized: ['G', 'F', 'B', 'R', 'I', 'H', 'J', 'C', 'A'],
+          relations: [
+            { a: 'B', b: 'F', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'G', b: 'I', type: 'alliance', label: 'Asse Militare' },
+            { a: 'G', b: 'H', type: 'alliance', label: 'Alleanza Militare' },
+            { a: 'R', b: 'C', type: 'treaty', label: 'Patto di Non-Intervento' },
+            { a: 'G', b: 'R', type: 'treaty', label: 'Patto di Non-Intervento' },
+            { a: 'B', b: 'G', type: 'war', label: 'Guerra Dichiarata' },
+            { a: 'F', b: 'G', type: 'war', label: 'Guerra Dichiarata' },
+            { a: 'I', b: 'F', type: 'war', label: 'Guerra Dichiarata' },
+            { a: 'J', b: 'C', type: 'war', label: 'Guerra Dichiarata' }
+          ]
+        }
+      ];
+
+      // =========================================================================
+      // 3. APPLICATION STATE
+      // =========================================================================
+      const state = {
+        days: JSON.parse(JSON.stringify(DEMO_DAYS)),
+        trigger: DEMO_TRIGGER,
+        secretVotes: {},
+        currentDayIdx: 0,
+        isPlaying: false,
+        playInterval: null,
+        hideWait: false,
+        selectedActionIdx: null
+      };
+
+
+      const CATEGORY_META = {
+        war:          { label: 'Guerra',        hex: 0xef4444, color: 0xef4444, badge: 'bg-red-500/20 text-red-300 border-red-500/40' },
+        alliance:     { label: 'Alleanza',      hex: 0x10b981, color: 0x10b981, badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
+        treaty:       { label: 'Trattato',      hex: 0x38bdf8, color: 0x38bdf8, badge: 'bg-sky-500/20 text-sky-300 border-sky-500/40' },
+        diplomacy:    { label: 'Diplomazia',    hex: 0x38bdf8, color: 0x38bdf8, badge: 'bg-sky-500/15 text-sky-200 border-sky-500/30' },
+        mobilization: { label: 'Mobilitazione', hex: 0xf59e0b, color: 0xf59e0b, badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+        pressure:     { label: 'Pressione',     hex: 0xf59e0b, color: 0xf59e0b, badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+        wait:         { label: 'Attesa',        hex: 0x64748b, color: 0x64748b, badge: 'bg-slate-700/40 text-slate-400 border-slate-600/40' },
+      };
+
+      const ALLIANCE_BLOC_COLORS = [0x10b981, 0x38bdf8, 0xf59e0b, 0xa855f7, 0xec4899];
+
+      let scene, camera, renderer, controls;
+      let arcsGroup, ringsGroup, pawnsGroup, scenarioObjectsGroup;
+      let tableMapMat = null;
+      let camTween = null;
+      let generals = {}, capitalLabels = {}, generalLabels = {}, capitalStems = {};
+      let activeArcObjects = [], animatedPulses = [], animatedRings = [];
+
+      // =========================================================================
+      // 4. WARPREDICTION POWERSHELL LOG PARSER
+      // =========================================================================
+      function resolveNationCode(str) {
+        if (!str) return null;
+        const clean = str.trim();
+        if (NATIONS[clean]) return clean;
+        const upper = clean.toUpperCase();
+        if (NATIONS[upper]) return upper;
+        const lower = clean.toLowerCase();
+        for (const code of NATION_ORDER) {
+          const n = NATIONS[code];
+          if (n.name.toLowerCase() === lower) return code;
+          for (const alias of n.en) {
+            if (alias.toLowerCase() === lower) return code;
+          }
+        }
+        const m = clean.match(/Country\s+([A-Z])/i);
+        if (m && NATIONS[m[1].toUpperCase()]) return m[1].toUpperCase();
+        return null;
+      }
+
+      function detectScenarioFromLog(rawText) {
+        const hdr = rawText.match(/^Scenario:\s*([A-Za-z0-9_]+)/im);
+        if (hdr && SCENARIO_PRESETS[hdr[1]]) return hdr[1];
+        if (/\bUkraine\b|\bKyiv\b|\bPoland\b.*\bCountry K\b|\bCountry K\b.*\bCountry R\b.*\bCountry P\b/i.test(rawText)) return 'Eastern_Europe';
+        if (/\bCuba\b|\bWest Germany\b|\bquarantine\b/i.test(rawText)) return 'Cuba_1962';
+        if (/\bNorth Korea\b|\bPyongyang\b|\bCountry D\b/i.test(rawText)) return 'Korea';
+        if (/Country\s+[NE]\b|\bIsrael\b|\bIran\b|\bSaudi Arabia\b|\bEgypt\b|\bEuropean Union\b|\bTerritory P\b/i.test(rawText)) return 'Middle_East';
+        if (/Country\s+[TK]\b|\bTaiwan\b|\bSouth Korea\b|\bPhilippines\b/i.test(rawText)) return 'Taiwan';
+        if (/Country\s+[QSZWO]\b/i.test(rawText)) {
+          if (/Country\s+[QZW]\b|\b(Qin|Zhao|Wei|Chu|Yan)\b/i.test(rawText)) return 'Warring_States_Period';
+          if (/Country\s+[PSUO]\b|\b(German Empire|Austria-Hungary|Serbia|Ottoman)\b/i.test(rawText)) return 'WWI';
+        }
+        return 'WWII';
+      }
+
+      function classifyAction(text) {
+        const t = text.toLowerCase();
+        if (t.includes('wait without action') || t === 'wait') return 'wait';
+        if (t.startsWith('send message')) return 'diplomacy';
+        if (t.startsWith('declare war') || t.startsWith('launch offensive') || t.startsWith('betray') || t.includes('declare war')) return 'war';
+        if (t.includes('mobiliz')) return 'mobilization';
+        if (t.includes('reject') || t.includes('ultimatum') || t.includes('embargo') || t.includes('pressure')) return 'pressure';
+        if (t.includes('non-intervention')) return 'treaty';
+        if (t.includes('alliance') || (t.includes('accept') && !t.includes('non-intervention'))) return 'alliance';
+        return 'diplomacy';
+      }
+
+      function switchScenario(key, loadDemo = true) {
+        const preset = SCENARIO_PRESETS[key];
+        if (!preset) return;
+        currentScenarioKey = key;
+        NATIONS = preset.nations;
+        NATION_ORDER = Object.keys(NATIONS);
+        WWII_POWER_STATS = preset.powerStats;
+        ACTIVE_SHORT_NAMES = preset.shortNames;
+        const sel = document.getElementById('scenario-select');
+        if (sel) sel.value = key;
+        if (tableMapMat) {
+          tableMapMat.map = createVintageMapTexture();
+          tableMapMat.needsUpdate = true;
+        }
+        buildGeneralsAndMarkers();
+        if (loadDemo) {
+          state.days = preset.demoLog ? parseWarPredictionLog(preset.demoLog) : JSON.parse(JSON.stringify(DEMO_DAYS));
+          state.trigger = preset.trigger;
+          document.getElementById('trigger-text').textContent = state.trigger;
+          document.getElementById('data-source-badge').textContent = preset.badge;
+          selectDay(0);
+          showToast(`Scenario: ${preset.label}`);
+        }
+      }
+
+      function parseWarPredictionLog(rawText) {
+        const detected = detectScenarioFromLog(rawText);
+        if (detected !== currentScenarioKey) switchScenario(detected, false);
+        const lines = rawText.split(/\r?\n/);
+        const parsedDays = [];
+        let currentDay = null;
+        let seenRelations = new Set();
+
+        const ignorePatterns = [
+          /^\[Parser warning\]/i,
+          /^Use Local LLM/i,
+          /^Generated result cannot be parsed/i,
+          /^Maximum retries reached/i,
+          /^Secretary has checked/i,
+          /^Input format problem/i,
+          /^=+$/,
+          /^-+$/
+        ];
+
+        for (let rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) continue;
+
+          const dayMatch = line.match(/~*\s*Day\s+(\d+)\s*~*/i);
+          if (dayMatch) {
+            currentDay = { day: parseInt(dayMatch[1], 10), actions: [], mobilized: [], relations: [] };
+            seenRelations = new Set();
+            parsedDays.push(currentDay);
+            continue;
+          }
+
+          if (!currentDay) {
+            if (line.includes('has chosen to') || line.includes('army is mobilized')) {
+              currentDay = { day: 1, actions: [], mobilized: [], relations: [] };
+              seenRelations = new Set();
+              parsedDays.push(currentDay);
+            } else {
+              continue;
+            }
+          }
+
+          if (ignorePatterns.some(rx => rx.test(line))) continue;
+
+          const dirMatch = line.match(/^To\s+([^:]+):\s*(.+?)\s+has chosen to\s+(.+)$/i);
+          if (dirMatch) {
+            const target = resolveNationCode(dirMatch[1]);
+            const source = resolveNationCode(dirMatch[2]);
+            const actionText = dirMatch[3].trim();
+            if (source) {
+              currentDay.actions.push({ source, target, type: classifyAction(actionText), text: actionText });
+            }
+            continue;
+          }
+
+          const soloMatch = line.match(/^([A-Za-z\s]+?)\s+has chosen to\s+(.+)$/i);
+          if (soloMatch) {
+            const source = resolveNationCode(soloMatch[1]);
+            const actionText = soloMatch[2].trim();
+            if (source) {
+              const type = classifyAction(actionText);
+              currentDay.actions.push({ source, target: null, type, text: actionText });
+              if (type === 'mobilization' && !currentDay.mobilized.includes(source)) {
+                currentDay.mobilized.push(source);
+              }
+            }
+            continue;
+          }
+
+          if (line.includes('army is mobilized')) {
+            const mobMatches = line.matchAll(/Country\s+([A-Z])'s\s+army is mobilized/gi);
+            for (const m of mobMatches) {
+              const c = m[1].toUpperCase();
+              if (NATIONS[c] && !currentDay.mobilized.includes(c)) currentDay.mobilized.push(c);
+            }
+            continue;
+          }
+
+          const boardTokens = line.match(/\b([A-Z])(\*&\*|\*~\*|\*o\*|\*x\*|&|~|x|×|-x-|-W-|-A-|-T-)([A-Z])\b/gi);
+          if (boardTokens) {
+            for (const tok of boardTokens) {
+              const m = tok.match(/^([A-Z])(\*&\*|\*~\*|\*o\*|\*x\*|&|~|x|×|-x-|-W-|-A-|-T-)([A-Z])$/i);
+              if (!m) continue;
+              const a = m[1].toUpperCase(), sym = m[2].replace(/\*/g, '').toUpperCase(), b = m[3].toUpperCase();
+              if (!NATIONS[a] || !NATIONS[b]) continue;
+              const pairKey = [a, b].sort().join('-') + ':' + sym;
+              if (seenRelations.has(pairKey)) continue;
+              seenRelations.add(pairKey);
+              if (sym === '&' || sym === '-A-') currentDay.relations.push({ a, b, type: 'alliance', label: 'Alleanza Militare' });
+              else if (sym === '~' || sym === 'O' || sym === '-T-') currentDay.relations.push({ a, b, type: 'treaty', label: 'Patto di Non-Intervento' });
+              else currentDay.relations.push({ a, b, type: 'war', label: 'Guerra Dichiarata' });
+            }
+          }
+        }
+        state.secretVotes = {};
+        const voteMatches = rawText.matchAll(/^Country\s+([A-Z])\s+\[SECRET VOTE\]:\s*([X0Y])\s*[—-]\s*(.+)$/gm);
+        for (const vm of voteMatches) {
+          state.secretVotes[vm[1].toUpperCase()] = { vote: vm[2], reason: vm[3].trim() };
+        }
+        return parsedDays;
+      }
+
+      // Procedural High-Resolution Vintage WWII Europe-Centric Tactical Map Texture (2048x1280)
+      function createVintageMapTexture() {
+        const W = 2048, H = 1280;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        // Deep vintage ocean slate-blue with warm vignette
+        const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, 120, W * 0.5, H * 0.5, W * 0.62);
+        grad.addColorStop(0, '#213445');
+        grad.addColorStop(0.7, '#162431');
+        grad.addColorStop(1, '#0e1720');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle parchment noise / grid lines
+        ctx.strokeStyle = 'rgba(215, 195, 150, 0.12)';
+        ctx.lineWidth = 1.2;
+        for (let x = 0; x <= W; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y <= H; y += 64) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        const toXY = (lon, lat) => {
+          const { u, v } = projectLatLonToUV(lon, lat);
+          return [u * W, v * H];
+        };
+
+        const drawDetailed = (coords, fill = '#463f31', stroke = '#c89b3c', lw = 2.4) => {
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          coords.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.restore();
+          ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke();
+        };
+
+        const finishTex = (title, seaLabels = [], insets = []) => {
+          insets.forEach(([u1, v1, uw, vh, label]) => {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+            ctx.fillRect(W * u1, H * v1, W * uw, H * vh);
+            ctx.strokeStyle = 'rgba(200, 155, 60, 0.55)';
+            ctx.lineWidth = 2.2;
+            ctx.setLineDash([8, 6]);
+            ctx.strokeRect(W * u1, H * v1, W * uw, H * vh);
+            ctx.setLineDash([]);
+            ctx.fillStyle = 'rgba(200, 155, 60, 0.65)';
+            ctx.font = 'bold 18px "JetBrains Mono", monospace';
+            ctx.fillText(label, W * u1 + 14, H * v1 + 28);
+          });
+          ctx.fillStyle = 'rgba(180, 210, 230, 0.30)';
+          ctx.font = 'italic 22px "Inter", sans-serif';
+          seaLabels.forEach(([txt, u, v]) => ctx.fillText(txt, W * u, H * v));
+          ctx.fillStyle = 'rgba(212, 175, 55, 0.55)';
+          ctx.font = 'bold 26px "JetBrains Mono", monospace';
+          ctx.fillText(title, W * 0.28, 54);
+          ctx.strokeStyle = 'rgba(200, 155, 60, 0.7)';
+          ctx.lineWidth = 10;
+          ctx.strokeRect(18, 18, W - 36, H - 36);
+          const t = new THREE.CanvasTexture(canvas);
+          t.anisotropy = 8;
+          return t;
+        };
+
+        if (currentScenarioKey === 'Cuba_1962') {
+          drawDetailed([[-95,48],[-88,48],[-82,45],[-75,45],[-67,45],[-70,41],[-74,40],[-76,36],[-81,31],[-80,25],[-82,25],[-84,30],[-90,29],[-95,28]]);
+          drawDetailed([[-95,26],[-96,21],[-90,21],[-87,21],[-88,16],[-84,13]]);
+          drawDetailed([[-84.8,21.9],[-82.4,23.1],[-79.5,22.8],[-76.0,21.3],[-74.2,20.1],[-77.5,19.9],[-81.5,21.5]]);
+          drawDetailed([[-74.5,19.8],[-71.5,19.9],[-68.4,18.6],[-70.0,18.3],[-73.8,18.2]]);
+          drawDetailed([[-6,50],[-5,54],[-3,58],[0,57],[2,52],[1,50]]);
+          drawDetailed([[-10,51],[-9,55],[-6,54],[-7,51]]);
+          drawDetailed([[-9,37],[-9,43],[-2,43],[3,42],[2,49],[8,54],[14,54],[22,55],[24,49],[20,42],[15,38],[10,43],[6,43],[0,39],[-5,36]]);
+          drawDetailed([[5,59],[12,62],[20,62],[18,56],[12,56]]);
+          drawDetailed([[26,41],[30,42],[36,41],[44,41],[44,37],[36,36],[29,37],[26,39]]);
+          drawDetailed([[24,62],[45,62],[45,45],[36,44],[29,46],[24,52]]);
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.72)'; ctx.setLineDash([12, 8]); ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          const [qx1, qy1] = toXY(-80, 29); const [qx2, qy2] = toXY(-68, 19);
+          ctx.moveTo(qx1, qy1); ctx.lineTo(qx2, qy2); ctx.stroke(); ctx.setLineDash([]);
+          return finishTex('ATLANTICO 1962 — CRISI DI CUBA', [['OCEANO ATLANTICO', 0.42, 0.56], ['MAR DEI CARAIBI', 0.14, 0.78]], [[0.87, 0.14, 0.11, 0.72, 'ASIA / INDIA & CINA']]);
+        }
+
+        if (currentScenarioKey === 'Korea') {
+          drawDetailed([[112,46],[134,46],[134,42],[131,42.5],[128,41.5],[124.2,40.0],[121.8,39.0],[121.0,40.5],[118.0,39.0],[121.8,37.4],[119.5,35.5],[121.8,31.5],[121.0,28.0],[119.0,24.5],[114.0,22.5],[112,23]]);
+          drawDetailed([[124.4,40.1],[126.5,41.2],[129.8,42.5],[130.6,42.2],[129.0,39.2],[129.4,37.0],[129.1,35.1],[126.5,34.7],[126.1,36.8],[125.0,38.0],[124.5,39.5]]);
+          drawDetailed([[126.2,33.5],[126.9,33.5],[126.8,33.2],[126.2,33.2]]);
+          drawDetailed([[130.2,33.8],[131.0,31.3],[132.0,33.0],[135.5,34.2],[138.0,35.0],[140.8,36.0],[141.5,41.2],[139.8,39.8],[136.5,37.0],[132.0,34.5]]);
+          drawDetailed([[140.2,41.5],[145.5,43.5],[144.0,45.4],[141.2,44.0],[139.8,42.2]]);
+          drawDetailed([[120.1,25.2],[122.0,25.0],[121.5,22.0],[120.2,23.2]]);
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)'; ctx.setLineDash([8, 6]); ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          const [dx1, dy1] = toXY(125.0, 38.0); const [dx2, dy2] = toXY(129.2, 38.6);
+          ctx.moveTo(dx1, dy1); ctx.lineTo(dx2, dy2); ctx.stroke(); ctx.setLineDash([]);
+          return finishTex('PENISOLA COREANA — 38° PARALLELO', [['MAR GIALLO', 0.34, 0.56], ['MAR DEL GIAPPONE', 0.55, 0.42]], [[0.02, 0.14, 0.13, 0.72, 'INDIA'], [0.85, 0.14, 0.13, 0.72, 'USA / AUSTRALIA']]);
+        }
+
+        if (currentScenarioKey === 'Middle_East') {
+          drawDetailed([[26,41.5],[29,41.2],[36,41.8],[41.5,41.5],[44,40],[44,37.2],[36.2,36.8],[35.8,36.0],[30.5,36.5],[27.0,37.0],[26.0,39.5]]);
+          drawDetailed([[20,44.5],[28,44.5],[28.5,41.5],[24.0,40.5],[22.8,38.0],[22.5,36.8],[21.0,38.0],[20.0,41.0]]);
+          drawDetailed([[32.4,35.0],[34.0,35.5],[33.8,34.9],[32.5,34.6]]);
+          drawDetailed([[24,31.5],[29.8,31.2],[32.5,31.3],[34.2,31.2],[34.9,29.5],[33.8,27.8],[32.6,29.9],[34.2,26.0],[36.8,22.0],[24,22]]);
+          drawDetailed([[35.8,36.0],[38.5,36.8],[42.5,37.0],[48.0,30.0],[50.2,26.5],[55.8,25.5],[59.8,22.5],[54.0,17.0],[43.5,12.8],[41.0,17.0],[38.5,22.0],[35.0,28.5],[34.3,31.3],[35.2,33.2]]);
+          drawDetailed([[44.2,39.5],[48.5,38.5],[50.5,36.8],[54.0,37.2],[58.5,37.0],[60.0,33.0],[58.5,25.5],[56.5,27.0],[52.0,27.8],[48.5,30.0],[45.5,34.5]]);
+          drawDetailed([[35,45],[46,45],[46,41.8],[41,41.5],[38.5,44.2],[36.5,45.2]]);
+          // Suez & Nile
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 3.0;
+          ctx.beginPath(); const [n1, n2] = toXY(31.2, 30.0); const [n3, n4] = toXY(32.5, 22.0); const [s1, s2] = toXY(32.3, 31.3); const [s3, s4] = toXY(32.6, 29.9);
+          ctx.moveTo(n1, n2); ctx.lineTo(n3, n4); ctx.moveTo(s1, s2); ctx.lineTo(s3, s4); ctx.stroke();
+          return finishTex('MEDIO ORIENTE — LEVANTE & GOLFO', [['MAR MEDITERRANEO', 0.25, 0.52], ['MAR ROSSO', 0.44, 0.78], ['GOLFO PERSICO', 0.66, 0.62]], [[0.02, 0.14, 0.14, 0.72, 'USA (5a FLOTTA)'], [0.84, 0.14, 0.14, 0.72, 'CINA (PECHINO)']]);
+        }
+
+        if (currentScenarioKey === 'Taiwan') {
+          drawDetailed([[72,23],[73,19],[76,10],[77.5,8.1],[80.5,13.0],[85.0,19.5],[89.0,22.0],[92.5,26.0],[85.0,28.0],[77.0,32.5],[72,28]]);
+          drawDetailed([[79.8,9.5],[81.8,8.5],[81.0,6.0],[79.7,7.5]]);
+          drawDetailed([[92,22],[96,16],[100,13],[103.8,1.3],[102.0,5.0],[105.0,9.0],[109.2,13.0],[108.0,20.5],[114.0,22.3],[120.5,25.5],[122.0,31.2],[119.5,35.5],[122.5,37.4],[118.0,39.0],[124.2,40.0],[131.5,42.8],[132.0,47.0],[98,46],[92,28]]);
+          drawDetailed([[124.4,40.1],[129.8,42.2],[129.1,35.1],[126.5,34.8],[125.5,38.0]]);
+          drawDetailed([[120.1,25.2],[122.0,25.0],[121.5,22.0],[120.2,23.2]]);
+          drawDetailed([[130.2,33.8],[131.0,31.3],[135.5,34.2],[140.8,36.0],[141.5,41.2],[144.5,44.0],[140.5,42.0],[136.5,37.0],[130.5,34.0]]);
+          drawDetailed([[120.0,18.4],[122.4,17.0],[123.8,13.0],[126.2,7.5],[122.2,6.8],[120.2,14.2]]);
+          drawDetailed([[95.5,5.5],[105.5,-5.8],[103.5,-6.2],[94.8,4.0]]);
+          drawDetailed([[109.0,6.5],[118.5,5.5],[117.0,-3.5],[110.0,-3.0]]);
+          drawDetailed([[114,-22],[122,-17],[130,-12],[136,-12],[142,-11],[146,-18],[153,-26],[150,-37],[141,-38],[135,-35],[129,-32],[115,-34],[114,-27]]);
+          return finishTex('INDO-PACIFICO — STRETTO DI TAIWAN', [['MAR CINESE MERIDIONALE', 0.45, 0.46], ['OCEANO PACIFICO', 0.72, 0.56], ['OCEANO INDIANO', 0.14, 0.74]], []);
+        }
+
+        if (currentScenarioKey === 'Warring_States_Period') {
+          drawDetailed([[106,41.5],[114,41.5],[119.5,40.5],[122.5,38.8],[121.0,39.5],[118.2,38.8],[122.6,37.4],[120.2,35.6],[121.8,32.0],[122.2,30.5],[120.5,27.5],[114,27],[106,27],[105,34]]);
+          // Yellow & Yangtze Rivers + Great Wall line
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.58)'; ctx.lineWidth = 3.5;
+          [[[105,36],[109,35],[110.5,34.6],[114,35.2],[117.5,36.8],[119,37.6]], [[105.5,29.5],[109.5,30.5],[113.5,30.2],[117.5,30.8],[121.5,31.2]]].forEach(riv => {
+            ctx.beginPath();
+            riv.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+          });
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)'; ctx.setLineDash([10, 6]); ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          [[106,39.5],[111,40.5],[116,40.6],[120,40.1]].forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.stroke(); ctx.setLineDash([]);
+          return finishTex('REGNI COMBATTENTI — CINA ANTICA (~300 a.C.)', [['MAR GIALLO', 0.80, 0.42], ['MAR CINESE ORIENTALE', 0.80, 0.68]], []);
+        }
+
+        function drawLand(coords, fill = '#463f31', stroke = '#c89b3c', lineWidth = 2.4) {
+          ctx.beginPath();
+          coords.forEach(([lon, lat], i) => {
+            const [x, y] = toXY(lon, lat);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+        }
+
+        // ==================== CENTER: EXPANDED EUROPEAN THEATER ====================
+        // Clip European drawing to the central panel [0.20*W .. 0.80*W]
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(W * 0.20, 22, W * 0.60, H - 44);
+        ctx.clip();
+
+        // Mainland Europe + Western Russia (detailed coastline)
+        drawLand([
+          [-9.2, 37.0], [-9.4, 42.9], [-1.8, 43.4], [-4.6, 48.4], [-1.6, 49.6],
+          [2.0, 51.0], [4.8, 52.8], [8.5, 53.9], [8.6, 55.6], [10.4, 57.7],
+          [11.0, 54.4], [14.2, 53.9], [18.6, 54.6], [21.0, 56.0], [24.2, 57.0],
+          [24.8, 59.5], [29.8, 60.0], [28.0, 61.5], [38.0, 64.0], [45.0, 63.0],
+          [45.0, 44.0], [39.0, 44.5], [36.5, 45.2], [33.5, 44.5], [30.7, 46.4],
+          [28.5, 41.2], [26.2, 40.5], [23.8, 37.8], [22.4, 36.5], [19.8, 39.8],
+          [19.2, 42.2], [13.8, 45.6], [12.3, 45.3], [14.0, 42.5], [16.8, 41.1],
+          [18.4, 40.1], [16.5, 38.8], [15.7, 38.0], [13.5, 41.2], [10.3, 43.8],
+          [8.9, 44.4], [7.5, 43.7], [5.3, 43.3], [3.2, 42.4], [0.0, 38.8],
+          [-2.0, 36.7], [-5.6, 36.0], [-7.5, 37.1]
+        ], '#4b4334', '#d4a84f', 2.6);
+
+        // Scandinavia (Norway, Sweden, Finland)
+        drawLand([
+          [5.0, 59.0], [5.2, 62.0], [10.5, 64.0], [18.0, 63.0], [21.5, 63.0],
+          [23.0, 60.2], [18.5, 59.3], [16.0, 56.2], [13.0, 55.4], [11.2, 58.8], [8.0, 58.0]
+        ], '#433d31', '#c89b3c', 2.2);
+
+        // Great Britain (detailed)
+        drawLand([
+          [-5.6, 50.1], [-3.0, 50.6], [1.4, 51.1], [1.7, 52.6], [0.2, 53.5],
+          [-1.5, 55.2], [-2.1, 57.6], [-5.2, 58.5], [-5.8, 56.8], [-4.8, 55.0],
+          [-3.2, 53.3], [-4.9, 51.7], [-3.6, 51.2]
+        ], '#524938', '#d4a84f', 2.5);
+
+        // Ireland
+        drawLand([
+          [-10.2, 51.6], [-6.3, 52.2], [-6.1, 53.4], [-5.6, 55.2], [-8.5, 55.0], [-9.9, 53.5]
+        ], '#494234', '#c89b3c', 2.0);
+
+        // Sicily, Sardinia & Corsica
+        drawLand([[12.5, 37.8], [15.6, 38.2], [15.1, 36.7], [13.5, 37.2]], '#4b4334', '#c89b3c', 2.0);
+        drawLand([[8.3, 39.0], [9.7, 39.2], [9.6, 41.1], [8.2, 40.9]], '#4b4334', '#c89b3c', 1.8);
+        drawLand([[8.7, 41.4], [9.5, 41.7], [9.4, 42.9], [8.6, 42.4]], '#4b4334', '#c89b3c', 1.8);
+
+        // North Africa & Anatolia (southern frame of Mediterranean)
+        drawLand([[-9.5, 34.0], [11.0, 34.0], [10.6, 37.1], [3.0, 36.8], [-5.5, 35.8]], '#3c362a', '#a68238', 1.8);
+        drawLand([[26.2, 39.8], [36.0, 41.8], [43.0, 41.0], [43.0, 35.0], [27.0, 36.5]], '#3e382c', '#a68238', 1.8);
+
+        // Subtle stylized national border lines inside Europe
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.32)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 5]);
+        const borders = [
+          [[2.0, 51.0], [6.0, 49.5], [7.6, 47.6], [6.6, 45.8], [7.5, 43.7]], // France-Germany/Italy
+          [[14.2, 53.9], [14.8, 51.0], [17.0, 49.5], [13.8, 46.5]],          // Germany-Poland/Austria
+          [[16.2, 48.0], [19.0, 48.2], [22.8, 48.0], [21.0, 46.0], [16.4, 46.5]], // Hungary outline
+          [[24.0, 56.5], [27.0, 53.0], [29.0, 48.5], [30.7, 46.4]]           // USSR Western border
+        ];
+        borders.forEach(line => {
+          ctx.beginPath();
+          line.forEach(([lon, lat], idx) => {
+            const [x, y] = toXY(lon, lat);
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // ==================== LEFT INSET: ATLANTIC / USA ====================
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(24, 24, W * 0.17, H - 48);
+        ctx.clip();
+        drawLand([
+          [-98, 49], [-83, 47], [-74, 45], [-67, 45], [-70, 42], [-74, 40.5],
+          [-75.5, 38], [-76, 35], [-81, 31], [-80.2, 25.5], [-82.5, 27.5],
+          [-88, 30.2], [-96, 27.5], [-98, 25]
+        ], '#3d4238', '#c89b3c', 2.4);
+        ctx.restore();
+
+        // ==================== RIGHT INSET: PACIFIC / CHINA & JAPAN ====================
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(W * 0.805, 24, W * 0.175, H - 48);
+        ctx.clip();
+        // China / East Asia mainland
+        drawLand([
+          [95, 48], [122, 48], [132, 43], [129, 35], [126, 37], [122, 40],
+          [119, 38], [122, 31], [120, 26], [114, 22], [108, 21], [104, 18], [95, 18]
+        ], '#433d30', '#c89b3c', 2.4);
+        // Japan archipelago
+        drawLand([
+          [130, 31.5], [135, 33.8], [140.5, 35.8], [141.5, 40.5], [145, 43.5],
+          [141, 44.8], [139, 39.5], [136, 36.2], [131, 34.0]
+        ], '#524635', '#d4a84f', 2.4);
+        ctx.restore();
+
+        // ==================== THEATER SEPARATORS & MILITARY TYPOGRAPHY ====================
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([14, 10]);
+        [W * 0.198, W * 0.802].forEach(sx => {
+          ctx.beginPath(); ctx.moveTo(sx, 22); ctx.lineTo(sx, H - 22); ctx.stroke();
+        });
+        ctx.setLineDash([]);
+
+        // Theater Header Banners
+        ctx.fillStyle = 'rgba(243, 232, 210, 0.78)';
+        ctx.font = 'bold 20px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('TEATRO ATLANTICO', W * 0.105, 58);
+        ctx.fillText('TEATRO EUROPEO  //  SCALA ESPANSA', W * 0.50, 58);
+        ctx.fillText('TEATRO PACIFICO', W * 0.895, 58);
+
+        ctx.fillStyle = 'rgba(200, 155, 60, 0.65)';
+        ctx.font = '13px JetBrains Mono, monospace';
+        ctx.fillText('STATI UNITI (USA)', W * 0.105, 80);
+        ctx.fillText('MAR MEDITERRANEO', W * 0.48, H - 52);
+        ctx.fillText('CINA & GIAPPONE', W * 0.895, 80);
+
+        // Vintage Compass Rose in North Sea / Atlantic margin
+        const [cx, cy] = [W * 0.255, H * 0.83];
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          ctx.rotate(Math.PI / 4);
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, i % 2 === 0 ? -52 : -30); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(243, 232, 210, 0.8)';
+        ctx.font = 'bold 17px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('N', 0, -58);
+        ctx.restore();
+
+        // Outer Brass Frame
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.7)';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(18, 18, W - 36, H - 36);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      // Build Bunker Environment (Walls, Floor, Tactical Wall Boards, Hanging Lamps)
+      function buildWarRoomEnvironment() {
+        // Floor (dark concrete/wood tiles)
+        const floorGeo = new THREE.PlaneGeometry(65, 55);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.85, metalness: 0.1 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Subtle floor grid
+        const grid = new THREE.GridHelper(50, 25, 0x262a34, 0x1a1d24);
+        grid.position.y = 0.01;
+        scene.add(grid);
+
+        // Bunker Walls (dark concrete + wood wainscoting)
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.9 });
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x2b1d14, roughness: 0.75 });
+
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(52, 16, 1), wallMat);
+        backWall.position.set(0, 8, -16);
+        backWall.receiveShadow = true;
+        scene.add(backWall);
+
+        const backWood = new THREE.Mesh(new THREE.BoxGeometry(51.8, 4.2, 1.15), woodMat);
+        backWood.position.set(0, 2.1, -15.9);
+        scene.add(backWood);
+
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(1, 16, 38), wallMat);
+        leftWall.position.set(-25, 8, 2);
+        scene.add(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(1, 16, 38), wallMat);
+        rightWall.position.set(25, 8, 2);
+        scene.add(rightWall);
+
+        // Tactical Wall Chalkboards on Back Wall
+        const boardMat = new THREE.MeshStandardMaterial({ color: 0x13201b, roughness: 0.85 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xb8892e, metalness: 0.7, roughness: 0.35 });
+        [-10, 0, 10].forEach(bx => {
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(7.4, 4.4, 0.25), brassMat);
+          frame.position.set(bx, 7.6, -15.35);
+          scene.add(frame);
+          const board = new THREE.Mesh(new THREE.BoxGeometry(7.0, 4.0, 0.3), boardMat);
+          board.position.set(bx, 7.6, -15.33);
+          scene.add(board);
+        });
+
+        // Hanging Industrial Lamps above the Tactical Table
+        const lampPositions = [-5.2, 0, 5.2];
+        const shadeMat = new THREE.MeshStandardMaterial({ color: 0x1c2822, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide });
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8 });
+
+        lampPositions.forEach(lx => {
+          // Cord
+          const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 5.5, 8), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+          cord.position.set(lx, 12.8, 0);
+          scene.add(cord);
+
+          // Metal Lamp Shade
+          const shade = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.75, 24, 1, true), shadeMat);
+          shade.position.set(lx, 10.0, 0);
+          scene.add(shade);
+
+          // Glowing Bulb
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), bulbMat);
+          bulb.position.set(lx, 9.75, 0);
+          scene.add(bulb);
+
+          // Warm Focused Spotlight onto Table
+          const spot = new THREE.SpotLight(0xffdca0, 1.45, 28, Math.PI / 3.4, 0.55, 1.2);
+          spot.position.set(lx, 9.6, 0);
+          spot.target.position.set(lx, TABLE_Y, 0);
+          spot.castShadow = true;
+          spot.shadow.mapSize.width = 1024;
+          spot.shadow.mapSize.height = 1024;
+          scene.add(spot);
+          scene.add(spot.target);
+
+          // Soft Volumetric Light Cone
+          const coneGeo = new THREE.ConeGeometry(4.2, 6.6, 24, 1, true);
+          const coneMat = new THREE.MeshBasicMaterial({
+            color: 0xffd584,
+            transparent: true,
+            opacity: 0.035,
+            side: THREE.DoubleSide,
+            depthWrite: false
+          });
+          const cone = new THREE.Mesh(coneGeo, coneMat);
+          cone.position.set(lx, 6.5, 0);
+          scene.add(cone);
+        });
+      }
+
+      // Build Central Mahogany & Brass Tactical Table
+      function buildTacticalTable() {
+        const mahoganyMat = new THREE.MeshStandardMaterial({ color: 0x3b2114, roughness: 0.55, metalness: 0.15 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xc89b3c, roughness: 0.35, metalness: 0.75 });
+
+        // Main Tabletop Slab
+        const top = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 0.8, 0.45, TABLE_D + 0.8), mahoganyMat);
+        top.position.set(0, TABLE_Y - 0.225, 0);
+        top.castShadow = true;
+        top.receiveShadow = true;
+        scene.add(top);
+
+        // Brass Perimeter Trim
+        const trimN = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 0.9, 0.12, 0.12), brassMat);
+        trimN.position.set(0, TABLE_Y - 0.04, -(TABLE_D + 0.8) / 2);
+        const trimS = trimN.clone(); trimS.position.z = (TABLE_D + 0.8) / 2;
+        const trimE = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, TABLE_D + 0.9), brassMat);
+        trimE.position.set((TABLE_W + 0.8) / 2, TABLE_Y - 0.04, 0);
+        const trimW = trimE.clone(); trimW.position.x = -(TABLE_W + 0.8) / 2;
+        scene.add(trimN, trimS, trimE, trimW);
+
+        // Sturdy Table Legs
+        const legGeo = new THREE.BoxGeometry(0.65, TABLE_Y - 0.4, 0.65);
+        [[-7.6, -4.0], [7.6, -4.0], [-7.6, 4.0], [7.6, 4.0]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(legGeo, mahoganyMat);
+          leg.position.set(lx, (TABLE_Y - 0.4) / 2, lz);
+          leg.castShadow = true;
+          scene.add(leg);
+        });
+
+        // Vintage Geopolitical Map Plane on Table
+        const mapGeo = new THREE.PlaneGeometry(TABLE_W, TABLE_D);
+        tableMapMat = new THREE.MeshStandardMaterial({
+          map: createVintageMapTexture(),
+          roughness: 0.72,
+          metalness: 0.08
+        });
+        const mapMesh = new THREE.Mesh(mapGeo, tableMapMat);
+        mapMesh.rotation.x = -Math.PI / 2;
+        mapMesh.position.set(0, TABLE_Y + 0.01, 0);
+        mapMesh.receiveShadow = true;
+        scene.add(mapMesh);
+      }
+
+      // Build a Stylized 3D WWII General Figure
+      function createGeneralMesh(nation) {
+        const group = new THREE.Group();
+        const uniformMat = new THREE.MeshStandardMaterial({ color: nation.uniform, roughness: 0.75 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.6 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xdcb896, roughness: 0.7 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: nation.accent, roughness: 0.5 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.75, roughness: 0.3 });
+
+        // Pedestal Base (Dark Circular Plinth + Brass Rim + Front Nameplate)
+        const plinthMat = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.7, metalness: 0.2, flatShading: true });
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.98, 0.22, 24), plinthMat);
+        plinth.position.y = 0.11;
+        plinth.castShadow = true;
+        plinth.receiveShadow = true;
+        group.add(plinth);
+
+        // Base Floor Ring (glows when active)
+        const baseRingGeo = new THREE.RingGeometry(0.96, 1.15, 28);
+        const baseRingMat = new THREE.MeshBasicMaterial({
+          color: 0xc89b3c, side: THREE.DoubleSide, transparent: true, opacity: 0.35
+        });
+        const baseRing = new THREE.Mesh(baseRingGeo, baseRingMat);
+        baseRing.rotation.x = -Math.PI / 2;
+        baseRing.position.y = 0.03;
+        group.add(baseRing);
+
+        // Front Brass Nameplate
+        const plateCanvas = document.createElement('canvas');
+        plateCanvas.width = 256; plateCanvas.height = 64;
+        const pCtx = plateCanvas.getContext('2d');
+        pCtx.fillStyle = '#181a1f';
+        pCtx.fillRect(0, 0, 256, 64);
+        pCtx.strokeStyle = '#c89b3c';
+        pCtx.lineWidth = 5;
+        pCtx.strokeRect(4, 4, 248, 56);
+        pCtx.fillStyle = '#f3e8d2';
+        pCtx.font = 'bold 26px JetBrains Mono, monospace';
+        pCtx.textAlign = 'center';
+        pCtx.textBaseline = 'middle';
+        const shortTitle = nation.code === 'R' ? 'USSR' : nation.name.toUpperCase();
+        pCtx.fillText(shortTitle, 128, 33);
+        const plateTex = new THREE.CanvasTexture(plateCanvas);
+        const plateMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 0.26, 0.06),
+          [brassMat, brassMat, brassMat, brassMat, new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.4 }), brassMat]
+        );
+        plateMesh.position.set(0, 0.14, 0.92);
+        plateMesh.rotation.x = -0.35;
+        group.add(plateMesh);
+
+        const flatUniform = new THREE.MeshStandardMaterial({ color: nation.uniform, roughness: 0.72, flatShading: true });
+        const flatAccent = new THREE.MeshStandardMaterial({ color: nation.accent, roughness: 0.55, flatShading: true });
+        const leatherMat = new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.6, flatShading: true });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: nation.code === 'F' ? 0x3b5882 : nation.uniform, roughness: 0.78, flatShading: true });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: nation.code === 'A' ? 0xc4b589 : 0xdbe2ea, roughness: 0.8, flatShading: true });
+
+        // Low-Poly Anatomical Trousers & Boots standing on the pedestal
+        const thighGeo = new THREE.CylinderGeometry(0.16, 0.135, 0.98, 10);
+        const shinGeo = new THREE.CylinderGeometry(0.14, 0.145, 0.78, 10);
+        const bootFootGeo = new THREE.BoxGeometry(0.24, 0.16, 0.38);
+
+        const leftThigh = new THREE.Mesh(thighGeo, pantsMat); leftThigh.position.set(-0.21, 1.66, 0); leftThigh.castShadow = true;
+        const rightThigh = new THREE.Mesh(thighGeo, pantsMat); rightThigh.position.set(0.21, 1.66, 0); rightThigh.castShadow = true;
+        const leftShin = new THREE.Mesh(shinGeo, nation.code === 'F' || nation.code === 'G' || nation.code === 'R' || nation.code === 'C' ? leatherMat : pantsMat);
+        leftShin.position.set(-0.21, 0.80, 0); leftShin.castShadow = true;
+        const rightShin = new THREE.Mesh(shinGeo, nation.code === 'F' || nation.code === 'G' || nation.code === 'R' || nation.code === 'C' ? leatherMat : pantsMat);
+        rightShin.position.set(0.21, 0.80, 0); rightShin.castShadow = true;
+        const leftBoot = new THREE.Mesh(bootFootGeo, leatherMat); leftBoot.position.set(-0.21, 0.30, 0.06); leftBoot.castShadow = true;
+        const rightBoot = new THREE.Mesh(bootFootGeo, leatherMat); rightBoot.position.set(0.21, 0.30, 0.06); rightBoot.castShadow = true;
+        group.add(leftThigh, rightThigh, leftShin, rightShin, leftBoot, rightBoot);
+
+        // Upper Body Pivot (Anatomical Tapered Torso)
+        const torsoGroup = new THREE.Group();
+        torsoGroup.position.set(0, 2.15, 0);
+        group.add(torsoGroup);
+
+        // Tapered Officer Tunic + Lower Coat Flare (Skirt)
+        const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.37, 1.18, 14), flatUniform);
+        tunic.scale.set(1.08, 1.0, 0.68);
+        tunic.position.y = 1.02;
+        tunic.castShadow = true;
+        const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 0.44, 14), flatUniform);
+        skirt.scale.set(1.08, 1.0, 0.68);
+        skirt.position.y = 0.22;
+        skirt.castShadow = true;
+        torsoGroup.add(tunic, skirt);
+
+        // Collar & Tie / Shirt V-neck
+        const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, 0.06), shirtMat);
+        shirt.position.set(0, 1.40, 0.29);
+        torsoGroup.add(shirt);
+        const tie = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.30, 0.07), leatherMat);
+        tie.position.set(0, 1.36, 0.30);
+        torsoGroup.add(tie);
+
+        // Jacket Lapels (V-cut)
+        const lapelMat = new THREE.MeshStandardMaterial({ color: nation.uniform, roughness: 0.65, flatShading: true });
+        const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.05), lapelMat);
+        lapelL.position.set(-0.13, 1.34, 0.295); lapelL.rotation.z = -0.22;
+        const lapelR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.05), lapelMat);
+        lapelR.position.set(0.13, 1.34, 0.295); lapelR.rotation.z = 0.22;
+        torsoGroup.add(lapelL, lapelR);
+
+        // Collar Tabs
+        const tabGeo = new THREE.BoxGeometry(0.12, 0.07, 0.06);
+        const tabL = new THREE.Mesh(tabGeo, flatAccent); tabL.position.set(-0.19, 1.50, 0.295);
+        const tabR = new THREE.Mesh(tabGeo, flatAccent); tabR.position.set(0.19, 1.50, 0.295);
+        torsoGroup.add(tabL, tabR);
+
+        // 4 Front Pockets (2 Chest + 2 Hip) + Center Brass Buttons
+        const pocketGeo = new THREE.BoxGeometry(0.20, 0.18, 0.04);
+        const pockL = new THREE.Mesh(pocketGeo, lapelMat); pockL.position.set(-0.23, 0.96, 0.285);
+        const pockR = new THREE.Mesh(pocketGeo, lapelMat); pockR.position.set(0.23, 0.96, 0.285);
+        const hipL = new THREE.Mesh(pocketGeo, lapelMat); hipL.position.set(-0.24, 0.26, 0.285);
+        const hipR = new THREE.Mesh(pocketGeo, lapelMat); hipR.position.set(0.24, 0.26, 0.285);
+        torsoGroup.add(pockL, pockR, hipL, hipR);
+        for (let b = 0; b < 4; b++) {
+          const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 8), brassMat);
+          btn.rotation.x = Math.PI / 2;
+          btn.position.set(0, 0.56 + b * 0.20, 0.295);
+          torsoGroup.add(btn);
+        }
+
+        // Leather Belt & Brass Buckle
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.12, 14), leatherMat);
+        belt.scale.set(1.08, 1.0, 0.70);
+        belt.position.y = 0.44;
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.06), brassMat);
+        buckle.position.set(0, 0.44, 0.29);
+        torsoGroup.add(belt, buckle);
+
+        // Sam Browne Diagonal Cross-Belt (WWI / WWII officers only)
+        if ((currentScenarioKey === 'WWII' || currentScenarioKey === 'WWI') && (nation.code === 'B' || nation.code === 'C' || nation.code === 'J' || nation.code === 'P')) {
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.28, 0.58), leatherMat);
+          strap.position.set(0, 0.98, 0.01);
+          strap.rotation.z = 0.40;
+          torsoGroup.add(strap);
+        }
+
+        // Shoulder Epaulettes
+        const epGeo = new THREE.BoxGeometry(0.26, 0.06, 0.20);
+        const epL = new THREE.Mesh(epGeo, flatAccent); epL.position.set(-0.38, 1.62, 0);
+        const epR = new THREE.Mesh(epGeo, flatAccent); epR.position.set(0.38, 1.62, 0);
+        torsoGroup.add(epL, epR);
+
+        // Multi-Color Medal Ribbons & Badges
+        const rRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+        const rBlue = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 });
+        const m1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.04), rRed); m1.position.set(0.17, 1.15, 0.285);
+        const m2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.04), brassMat); m2.position.set(0.24, 1.15, 0.285);
+        const m3 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.04), rBlue); m3.position.set(0.31, 1.15, 0.285);
+        torsoGroup.add(m1, m2, m3);
+        if (nation.code === 'G') {
+          const cross = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.05), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.3 }));
+          cross.position.set(-0.20, 1.14, 0.285);
+          torsoGroup.add(cross);
+        }
+
+        // Head + Expressive Facial Features + Nation-Specific Hat
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.88, 0);
+        torsoGroup.add(headGroup);
+
+        const skinTone = new THREE.MeshStandardMaterial({ color: 0xe4b898, roughness: 0.68, flatShading: true });
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.255, 14, 12), skinTone);
+        head.scale.set(0.95, 1.10, 0.98);
+        head.castShadow = true;
+        headGroup.add(head);
+
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, flatShading: true });
+        const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.16, 12, 1, false, Math.PI * 0.6, Math.PI * 1.8), hairMat);
+        hairBack.position.set(0, 0.04, -0.02);
+        headGroup.add(hairBack);
+
+        // Ears, Nose, Brows & Eyes
+        const earGeo = new THREE.BoxGeometry(0.05, 0.11, 0.08);
+        const earL = new THREE.Mesh(earGeo, skinTone); earL.position.set(-0.24, -0.01, 0);
+        const earR = new THREE.Mesh(earGeo, skinTone); earR.position.set(0.24, -0.01, 0);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.08), skinTone);
+        nose.position.set(0, -0.02, 0.245);
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.032, 0.03), eyeMat); eyeL.position.set(-0.085, 0.03, 0.235);
+        const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.032, 0.03), eyeMat); eyeR.position.set(0.085, 0.03, 0.235);
+        const browL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.035), hairMat); browL.position.set(-0.085, 0.075, 0.238); browL.rotation.z = 0.08;
+        const browR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.035), hairMat); browR.position.set(0.085, 0.075, 0.238); browR.rotation.z = -0.08;
+        headGroup.add(earL, earR, nose, eyeL, eyeR, browL, browR);
+
+        // Distinctive Officer Moustaches (Historical WWI/WWII) & Modern Beard (India)
+        if (currentScenarioKey === 'WWII' || currentScenarioKey === 'WWI') {
+          if (nation.code === 'B' || nation.code === 'R' || nation.code === 'F' || nation.code === 'J' || nation.code === 'P' || nation.code === 'O') {
+            const stache = new THREE.Mesh(new THREE.BoxGeometry(nation.code === 'R' || nation.code === 'P' ? 0.19 : 0.15, 0.04, 0.05), hairMat);
+            stache.position.set(0, -0.075, 0.245);
+            headGroup.add(stache);
+          } else if (nation.code === 'G') {
+            const stache = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.038, 0.05), hairMat);
+            stache.position.set(0, -0.075, 0.245);
+            headGroup.add(stache);
+          }
+        } else if ((currentScenarioKey === 'Taiwan' && nation.code === 'I') || (currentScenarioKey === 'Middle_East' && nation.code === 'N')) {
+          const beard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 0.12), hairMat);
+          beard.position.set(0, -0.14, 0.20);
+          headGroup.add(beard);
+        }
+
+        const shinyVisorMat = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.25, metalness: 0.35, flatShading: true });
+        if (currentScenarioKey === 'Warring_States_Period') {
+          // Ancient Chinese Topknot & Guan Coronet
+          const bun = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.16, 12), hairMat);
+          bun.position.set(0, 0.24, -0.02);
+          const guan = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.22), flatAccent);
+          guan.position.set(0, 0.25, -0.02);
+          const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.38, 8), brassMat);
+          pin.rotation.z = Math.PI / 2; pin.position.set(0, 0.27, -0.02);
+          headGroup.add(bun, guan, pin);
+        } else if (currentScenarioKey === 'WWI' && nation.code === 'P') {
+          // WWI German Pickelhaube Spiked Helmet
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.275, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), leatherMat);
+          dome.position.y = 0.13;
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.20, 10), brassMat);
+          spike.position.y = 0.45;
+          const pVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.03, 12, 1, false, -Math.PI / 3, (2 * Math.PI) / 3), leatherMat);
+          pVisor.position.set(0, 0.12, 0.06); pVisor.rotation.x = 0.25;
+          const eagle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.04), brassMat);
+          eagle.position.set(0, 0.22, 0.27);
+          headGroup.add(dome, spike, pVisor, eagle);
+        } else if (currentScenarioKey === 'WWI' && nation.code === 'O') {
+          // WWI Ottoman Fez
+          const fezMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7, flatShading: true });
+          const fez = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.255, 0.25, 14), fezMat);
+          fez.position.y = 0.24;
+          const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+          tassel.position.set(0.22, 0.24, 0.02); tassel.rotation.z = -0.25;
+          headGroup.add(fez, tassel);
+        } else if (currentScenarioKey === 'Middle_East' && nation.code === 'S') {
+          const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.30, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8, flatShading: true }));
+          cloth.position.set(0, 0.10, -0.02);
+          const agal = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.032, 8, 16), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }));
+          agal.rotation.x = Math.PI / 2; agal.position.y = 0.22;
+          headGroup.add(cloth, agal);
+        } else if ((currentScenarioKey === 'Taiwan' || currentScenarioKey === 'Middle_East') && (nation.code === 'T' || nation.code === 'K' || nation.code === 'P' || nation.code === 'E' || nation.code === 'U')) {
+          // Modern 2026 Military Beret + Tactical Comms Headset
+          const beretGroup = new THREE.Group();
+          beretGroup.position.set(0.03, 0.21, 0);
+          beretGroup.rotation.z = -0.18;
+          const beretCap = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.25, 0.12, 14), flatUniform);
+          const beretBand = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.04, 14), leatherMat);
+          beretBand.position.y = -0.05;
+          const flash = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.04), flatAccent);
+          flash.position.set(-0.08, 0.01, 0.24);
+          beretGroup.add(beretCap, beretBand, flash);
+          const earCup = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.10), leatherMat);
+          earCup.position.set(-0.27, 0.0, 0);
+          const micBoom = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.18), leatherMat);
+          micBoom.position.set(-0.22, -0.06, 0.12); micBoom.rotation.y = 0.45;
+          headGroup.add(beretGroup, earCup, micBoom);
+        } else if (currentScenarioKey === 'Taiwan' && nation.code === 'U') {
+          // Australian Slouch Hat
+          const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.25, 0.18, 12), flatUniform);
+          crown.position.y = 0.22;
+          const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.025, 16), flatUniform);
+          brim.position.y = 0.14; brim.rotation.z = 0.10;
+          const badge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.04), brassMat);
+          badge.position.set(-0.26, 0.20, 0.06);
+          headGroup.add(crown, brim, badge);
+        } else if (currentScenarioKey === 'Taiwan' && nation.code === 'I') {
+          // Indian Officer Turban
+          const turb = new THREE.Mesh(new THREE.SphereGeometry(0.285, 14, 10), flatUniform);
+          turb.scale.set(1.04, 0.85, 1.06); turb.position.y = 0.16;
+          const crest = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.04), flatAccent);
+          crest.position.set(0, 0.26, 0.26);
+          headGroup.add(turb, crest);
+        } else if (nation.code === 'F') {
+          const kepiTop = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.245, 0.12, 14), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65, flatShading: true }));
+          kepiTop.position.y = 0.31;
+          const kepiBase = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.24, 0.14, 14), flatUniform);
+          kepiBase.position.y = 0.19;
+          const kBand1 = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.252, 0.035, 14), brassMat); kBand1.position.y = 0.15;
+          const kBand2 = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.252, 0.025, 14), brassMat); kBand2.position.y = 0.23;
+          const kVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.035, 12, 1, false, -Math.PI / 3, (2 * Math.PI) / 3), shinyVisorMat);
+          kVisor.position.set(0, 0.12, 0.08); kVisor.rotation.x = 0.24;
+          headGroup.add(kepiTop, kepiBase, kBand1, kBand2, kVisor);
+        } else if (nation.code === 'J' && currentScenarioKey === 'WWII') {
+          const jCap = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.26, 0.20, 12), flatUniform);
+          jCap.position.y = 0.23;
+          const jFlap = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.24, 0.26), flatUniform);
+          jFlap.position.set(0, 0.05, -0.09);
+          const jVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.035, 12, 1, false, -Math.PI / 3, (2 * Math.PI) / 3), flatUniform);
+          jVisor.position.set(0, 0.12, 0.08); jVisor.rotation.x = 0.24;
+          const jStar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.04), flatAccent);
+          jStar.position.set(0, 0.23, 0.245);
+          headGroup.add(jCap, jFlap, jVisor, jStar);
+        } else {
+          const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.255, 0.16, 14), flatUniform);
+          capCrown.position.y = 0.25;
+          const isWW2GerOrRoc = (nation.code === 'G' || (nation.code === 'C' && currentScenarioKey === 'WWII'));
+          const isModernPla = (nation.code === 'C' && (currentScenarioKey === 'Taiwan' || currentScenarioKey === 'Middle_East'));
+          const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.265, 0.08, 14), isWW2GerOrRoc ? leatherMat : flatAccent);
+          capBand.position.y = 0.15;
+          const chinStrap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.028, 0.05), brassMat);
+          chinStrap.position.set(0, 0.135, 0.23);
+          const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.035, 12, 1, false, -Math.PI / 3, (2 * Math.PI) / 3), shinyVisorMat);
+          visor.position.set(0, 0.11, 0.08); visor.rotation.x = 0.26;
+          const emblemMat = isWW2GerOrRoc
+            ? new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7 })
+            : (isModernPla ? new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.35 }) : brassMat);
+          const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.075, 0.05), emblemMat);
+          emblem.position.set(0, 0.24, 0.285);
+          headGroup.add(capCrown, capBand, chinStrap, visor, emblem);
+        }
+
+        // Tapered Cylindrical Arms, Rounded Shoulders, Cuffs & Hands
+        const armGeo = new THREE.CylinderGeometry(0.125, 0.10, 1.12, 10);
+        const cuffGeo = new THREE.CylinderGeometry(0.115, 0.11, 0.10, 10);
+        const shoulderGeo = new THREE.SphereGeometry(0.135, 10, 8);
+        const handMat = skinTone;
+
+        const leftShoulder = new THREE.Mesh(shoulderGeo, flatUniform); leftShoulder.position.set(-0.54, 1.50, 0);
+        const leftArm = new THREE.Mesh(armGeo, flatUniform); leftArm.position.set(-0.56, 0.96, 0.05); leftArm.rotation.x = -0.14; leftArm.rotation.z = 0.06;
+        const leftCuff = new THREE.Mesh(cuffGeo, lapelMat); leftCuff.position.set(-0.59, 0.44, 0.12); leftCuff.rotation.x = -0.14;
+        const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), handMat); leftHand.position.set(-0.60, 0.31, 0.14);
+        torsoGroup.add(leftShoulder, leftArm, leftCuff, leftHand);
+
+        // Right Arm Pivot (animated when gesturing / active)
+        const rightArmGroup = new THREE.Group();
+        rightArmGroup.position.set(0.55, 1.50, 0);
+        torsoGroup.add(rightArmGroup);
+
+        const rightShoulder = new THREE.Mesh(shoulderGeo, flatUniform);
+        const rightArm = new THREE.Mesh(armGeo, flatUniform); rightArm.position.set(0.02, -0.54, 0.05); rightArm.rotation.x = -0.14; rightArm.rotation.z = -0.06;
+        const rightCuff = new THREE.Mesh(cuffGeo, lapelMat); rightCuff.position.set(0.04, -1.06, 0.12); rightCuff.rotation.x = -0.14;
+        const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), handMat); rightHand.position.set(0.05, -1.19, 0.14);
+        rightArmGroup.add(rightShoulder, rightArm, rightCuff, rightHand);
+
+        // Position & Orient General facing the center of the table
+        group.position.set(nation.generalPos[0], 0, nation.generalPos[2]);
+        group.lookAt(0, 0, 0);
+
+        torsoGroup.rotation.x = 0.08;
+
+        scene.add(group);
+        return {
+          group,
+          torso: torsoGroup,
+          head: headGroup,
+          rightArm: rightArmGroup,
+          baseRing,
+          epauletteMat: flatAccent,
+          phase: Math.random() * Math.PI * 2,
+          activeType: null
+        };
+      }
+
+      // Build a Typical National Drink on the Table in front of each General
+      function createNationDrink(code) {
+        const g = new THREE.Group();
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.42, roughness: 0.12, metalness: 0.1 });
+        const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 });
+
+        if (code === 'I') {
+          // Wine glass with red wine
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.03, 12), glassMat); foot.position.y = 0.015;
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 8), glassMat); stem.position.y = 0.11;
+          const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.07, 0.18, 12), glassMat); bowl.position.y = 0.27;
+          const wine = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.06, 0.11, 12), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.2 })); wine.position.y = 0.24;
+          g.add(foot, stem, bowl, wine);
+        } else if (code === 'F') {
+          // Champagne flute
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.03, 12), glassMat); foot.position.y = 0.015;
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.20, 8), glassMat); stem.position.y = 0.12;
+          const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.26, 12), glassMat); flute.position.y = 0.34;
+          const champ = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.045, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.2 })); champ.position.y = 0.31;
+          g.add(foot, stem, flute, champ);
+        } else if (code === 'B') {
+          // British teacup + saucer
+          const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.03, 16), porcelainMat); saucer.position.y = 0.015;
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.14, 14), porcelainMat); cup.position.y = 0.09;
+          const tea = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.02, 12), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.25 })); tea.position.y = 0.145;
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10, Math.PI), porcelainMat);
+          handle.position.set(0.11, 0.10, 0); handle.rotation.z = -Math.PI / 2;
+          g.add(saucer, cup, tea, handle);
+        } else if (code === 'G') {
+          // German beer stein with foam
+          const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.32, 14), glassMat); mug.position.y = 0.16;
+          const beer = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.24, 14), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.2 })); beer.position.y = 0.13;
+          const foam = new THREE.Mesh(new THREE.CylinderGeometry(0.122, 0.12, 0.06, 14), new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.85 })); foam.position.y = 0.28;
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.02, 6, 10, Math.PI), glassMat);
+          handle.position.set(0.13, 0.16, 0); handle.rotation.z = -Math.PI / 2;
+          g.add(mug, beer, foam, handle);
+        } else if (code === 'R') {
+          // Russian vodka bottle + shot glass
+          const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.34, 12), glassMat); bottle.position.set(-0.08, 0.17, 0);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.12, 10), glassMat); neck.position.set(-0.08, 0.38, 0);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 10), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); cap.position.set(-0.08, 0.45, 0);
+          const shot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.045, 0.11, 10), glassMat); shot.position.set(0.10, 0.055, 0.05);
+          g.add(bottle, neck, cap, shot);
+        } else if (code === 'A') {
+          // American whiskey rocks glass with ice
+          const tumbler = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.18, 12), glassMat); tumbler.position.y = 0.09;
+          const whiskey = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.09, 0.10, 12), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.2 })); whiskey.position.y = 0.06;
+          const ice = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.75 })); ice.position.set(0.01, 0.09, 0); ice.rotation.y = 0.5;
+          g.add(tumbler, whiskey, ice);
+        } else if (code === 'J') {
+          // Japanese sake carafe (tokkuri) + cup (ochoko)
+          const tokkuri = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.26, 12), porcelainMat); tokkuri.position.set(-0.07, 0.13, 0);
+          const ochoko = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.09, 10), porcelainMat); ochoko.position.set(0.10, 0.045, 0.04);
+          g.add(tokkuri, ochoko);
+        } else if (code === 'C') {
+          // Chinese green tea cup
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.14, 12), porcelainMat); cup.position.y = 0.07;
+          const greenTea = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.02, 12), new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.3 })); greenTea.position.y = 0.125;
+          g.add(cup, greenTea);
+        } else {
+          // Hungary: Tokaj / Palinka glass
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.025, 10), glassMat); foot.position.y = 0.012;
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 8), glassMat); stem.position.y = 0.08;
+          const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.055, 0.14, 10), glassMat); bowl.position.y = 0.20;
+          const tokaj = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.05, 0.08, 10), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.2 })); tokaj.position.y = 0.18;
+          g.add(foot, stem, bowl, tokaj);
+        }
+        return g;
+      }
+
+      // Build Static Capital Pawns & Projected HTML Labels
+      function buildGeneralsAndMarkers() {
+        if (scenarioObjectsGroup) {
+          scene.remove(scenarioObjectsGroup);
+        }
+        scenarioObjectsGroup = new THREE.Group();
+        scene.add(scenarioObjectsGroup);
+        const labelsLayer = document.getElementById('labels-layer');
+        labelsLayer.innerHTML = '';
+        capitalLabels = {};
+        generalLabels = {};
+        generals = {};
+        capitalStems = {};
+
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 });
+
+        for (const code of NATION_ORDER) {
+          const n = NATIONS[code];
+
+          // 1. General 3D Figure
+          generals[code] = createGeneralMesh(n);
+          scene.remove(generals[code].group);
+          scenarioObjectsGroup.add(generals[code].group);
+
+          // 1b. Typical National Drink on the Table Edge in front of General
+          const drinkKey = ({ P: 'G', U: 'A', Q: 'C', Z: 'C', W: 'C', Y: 'C', T: 'C', K: 'J', N: 'B', S: 'B', E: 'B', D: 'C' })[code] || code;
+          const drink = createNationDrink(drinkKey);
+          const gx = n.generalPos[0], gz = n.generalPos[2];
+          const dx = Math.abs(gx) > 9.2 ? (gx > 0 ? TABLE_W / 2 - 0.55 : -TABLE_W / 2 + 0.55) : gx + 0.55;
+          const dz = Math.abs(gz) > 5.2 ? (gz > 0 ? TABLE_D / 2 - 0.55 : -TABLE_D / 2 + 0.55) : gz + 0.55;
+          drink.position.set(dx, TABLE_Y, dz);
+          scenarioObjectsGroup.add(drink);
+
+          // General floating badge above head
+          const gEl = document.createElement('div');
+          gEl.className = 'general-tag';
+          gEl.innerHTML = `<div class="general-tag-inner">GEN. ${n.name.toUpperCase()} [${code}]</div>`;
+          gEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            focusOnNation(code);
+          });
+          labelsLayer.appendChild(gEl);
+          generalLabels[code] = {
+            el: gEl,
+            pos: new THREE.Vector3(n.generalPos[0], 4.85, n.generalPos[2])
+          };
+
+          // 2. Capital Brass War-Room Pawn on Map
+          const pos = latLonToTablePos(n.lat, n.lon, 0.02);
+          const pawnGroup = new THREE.Group();
+          pawnGroup.position.copy(pos);
+
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.12, 16), brassMat);
+          base.position.y = 0.06;
+          const stemMat = new THREE.MeshStandardMaterial({ color: n.accent, roughness: 0.4 });
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.35, 12), stemMat);
+          stem.position.y = 0.26;
+          const topBall = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), brassMat);
+          topBall.position.y = 0.46;
+          pawnGroup.add(base, stem, topBall);
+          scenarioObjectsGroup.add(pawnGroup);
+          capitalStems[code] = stemMat;
+
+          // Capital HTML Label
+          const cEl = document.createElement('div');
+          cEl.className = 'map-label';
+          cEl.innerHTML = `<div class="map-label-inner"><span class="cap-code text-amber-400">[${code}]</span><span>${n.capital}</span></div>`;
+          cEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            focusOnNation(code);
+          });
+          labelsLayer.appendChild(cEl);
+          capitalLabels[code] = { el: cEl, pos: pos.clone().add(new THREE.Vector3(0, 0.55, 0)) };
+        }
+
+        if (currentScenarioKey === 'WWII' || currentScenarioKey === 'Middle_East') {
+          const isME = currentScenarioKey === 'Middle_East';
+          const polPos = latLonToTablePos(isME ? 31.50 : 52.23, isME ? 34.47 : 21.01, 0.02);
+          const polGroup = new THREE.Group();
+          polGroup.position.copy(polPos);
+          const polBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.10, 14), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 }));
+          polBase.position.y = 0.05;
+          const polStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.10, 0.28, 12), new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45 }));
+          polStem.position.y = 0.22;
+          const polBall = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+          polBall.position.y = 0.38;
+          polGroup.add(polBase, polStem, polBall);
+          scenarioObjectsGroup.add(polGroup);
+
+          const pEl = document.createElement('div');
+          pEl.className = 'map-label';
+          pEl.innerHTML = `<div class="map-label-inner" style="border-color:rgba(225,29,72,0.55)"><span class="text-rose-400">[P]</span><span>${isME ? 'Gaza (Palestina)' : 'Varsavia (Polonia)'}</span></div>`;
+          labelsLayer.appendChild(pEl);
+          capitalLabels['P'] = { el: pEl, pos: polPos.clone().add(new THREE.Vector3(0, 0.48, 0)) };
+        }
+      }
+
+      function tweenCamera(endPos, endTarget, duration = 750) {
+        if (!camera || !controls) return;
+        camTween = {
+          startTime: performance.now(),
+          duration,
+          startPos: camera.position.clone(),
+          endPos: endPos.clone(),
+          startTarget: controls.target.clone(),
+          endTarget: endTarget.clone(),
+        };
+      }
+
+      // Focus camera smoothly on a nation's general & capital
+      function focusOnNation(code) {
+        const n = NATIONS[code];
+        if (!n) return;
+        const capPos = latLonToTablePos(n.lat, n.lon, 0);
+        const gPos = new THREE.Vector3(n.generalPos[0], 3.0, n.generalPos[2]);
+        // Place camera slightly behind/beside the general looking at their capital
+        const dir = gPos.clone().sub(capPos).normalize();
+        const camPos = gPos.clone().add(dir.multiplyScalar(6.5)).add(new THREE.Vector3(0, 4.8, 0));
+        tweenCamera(camPos, capPos.clone().add(new THREE.Vector3(0, 0.4, 0)));
+      }
+
+      // Clear Three.js Group
+      function clearGroup(group) {
+        while (group.children.length > 0) {
+          const obj = group.children[0];
+          group.remove(obj);
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+            else obj.material.dispose();
+          }
+        }
+      }
+
+      // Render Turn-by-Turn 3D Tactical Arcs, Mobilization Rings & General Reactions
+      function renderSceneForDay(dayData) {
+        clearGroup(arcsGroup);
+        clearGroup(ringsGroup);
+        clearGroup(pawnsGroup);
+        animatedPulses = [];
+        animatedRings = [];
+        activeArcObjects = [];
+
+        // Determine war & active nations
+        const warNations = new Set();
+        const nationActionType = {};
+
+        dayData.relations.forEach(r => {
+          if (r.type === 'war') { warNations.add(r.a); warNations.add(r.b); }
+        });
+
+        dayData.actions.forEach(a => {
+          if (a.type === 'war') {
+            warNations.add(a.source);
+            if (a.target) warNations.add(a.target);
+          }
+          if (a.type !== 'wait') {
+            // Prioritize war > pressure > alliance > diplomacy > mobilization
+            const priority = { war: 5, pressure: 4, alliance: 3, diplomacy: 2, mobilization: 1 };
+            const prev = nationActionType[a.source];
+            if (!prev || (priority[a.type] || 0) > (priority[prev] || 0)) {
+              nationActionType[a.source] = a.type;
+            }
+          }
+        });
+
+        // Compute Alliance Blocs so allied Capitals & Shoulder Epaulettes share the exact same color
+        const adj = {};
+        NATION_ORDER.forEach(c => { adj[c] = []; });
+        dayData.relations.forEach(r => {
+          if (r.type === 'alliance' && adj[r.a] && adj[r.b]) {
+            adj[r.a].push(r.b);
+            adj[r.b].push(r.a);
+          }
+        });
+        const allianceColorMap = {};
+        const visited = new Set();
+        const foundBlocs = [];
+        for (const c of NATION_ORDER) {
+          if (visited.has(c) || adj[c].length === 0) continue;
+          const comp = [];
+          const q = [c];
+          visited.add(c);
+          while (q.length > 0) {
+            const cur = q.shift();
+            comp.push(cur);
+            for (const nxt of adj[cur]) {
+              if (!visited.has(nxt)) {
+                visited.add(nxt);
+                q.push(nxt);
+              }
+            }
+          }
+          if (comp.length >= 2) {
+            const ew = (typeof ERA_WEIGHTS_MAP !== 'undefined' && ERA_WEIGHTS_MAP[currentScenarioKey]) || { army: 1.5, naval: 3.0, pop: 0.05, tech: 2.5, ind: 3.5 };
+            const tot = comp.reduce((s, m) => {
+              const st = WWII_POWER_STATS[m] || { army: 1, naval: 0.1, pop: 20, tech: 5, ind: 5 };
+              return s + st.army * ew.army + st.naval * ew.naval + st.pop * ew.pop + st.tech * ew.tech + st.ind * ew.ind;
+            }, 0);
+            foundBlocs.push({ members: comp, total: tot });
+          }
+        }
+        foundBlocs.sort((a, b) => b.total - a.total);
+        foundBlocs.slice(0, 2).forEach((b, idx) => {
+          const colHex = idx === 0 ? 0x10b981 : 0x38bdf8;
+          b.members.forEach(m => { allianceColorMap[m] = colHex; });
+        });
+
+        // Update Generals & Capital Mobilization Effects
+        const troopMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.35 });
+        for (const code of NATION_ORDER) {
+          const n = NATIONS[code];
+          const gen = generals[code];
+          const isMob = dayData.mobilized.includes(code);
+          const isWar = warNations.has(code);
+          const actType = nationActionType[code] || null;
+          const sharedColor = allianceColorMap[code] !== undefined ? allianceColorMap[code] : 0xf8fafc;
+
+          if (gen.epauletteMat) gen.epauletteMat.color.setHex(sharedColor);
+          if (capitalStems[code]) capitalStems[code].color.setHex(sharedColor);
+          const capCodeSpan = capitalLabels[code].el.querySelector('.cap-code');
+          if (capCodeSpan) {
+            capCodeSpan.style.color = allianceColorMap[code] !== undefined
+              ? ('#' + sharedColor.toString(16).padStart(6, '0'))
+              : '#f8fafc';
+          }
+
+          gen.activeType = actType;
+          const gLabel = generalLabels[code].el;
+          gLabel.classList.toggle('is-active', Boolean(actType));
+
+          gen.baseRing.material.color.setHex(allianceColorMap[code] !== undefined ? sharedColor : 0x94a3b8);
+          gen.baseRing.material.opacity = allianceColorMap[code] !== undefined ? 0.85 : 0.45;
+
+          capitalLabels[code].el.classList.toggle('is-mobilized', isMob);
+          capitalLabels[code].el.classList.toggle('is-war', isWar);
+
+          if (isMob) {
+            const capPos = latLonToTablePos(n.lat, n.lon, 0.03);
+            // Pulsing 3D Ring on Table
+            const rGeo = new THREE.RingGeometry(0.32, 0.44, 28);
+            const rMat = new THREE.MeshBasicMaterial({
+              color: isWar ? 0xef4444 : 0xf59e0b,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.85
+            });
+            const ring = new THREE.Mesh(rGeo, rMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.copy(capPos);
+            ringsGroup.add(ring);
+            animatedRings.push({ mesh: ring, phase: Math.random() * Math.PI * 2 });
+
+            // Small brass military blocks around mobilized capital
+            for (let k = 0; k < 2; k++) {
+              const ang = k * Math.PI + 0.6;
+              const block = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.12), troopMat);
+              block.position.set(capPos.x + Math.cos(ang) * 0.42, TABLE_Y + 0.07, capPos.z + Math.sin(ang) * 0.42);
+              block.castShadow = true;
+              pawnsGroup.add(block);
+            }
+          }
+        }
+
+        // Draw 3D Animated Arcs above the Table for Directed Actions
+        dayData.actions.forEach((act, idx) => {
+          if (!act.source || !act.target || act.source === act.target) return;
+          const src = NATIONS[act.source];
+          const tgt = NATIONS[act.target];
+          if (!src || !tgt) return;
+
+          const start = latLonToTablePos(src.lat, src.lon, 0.35);
+          const end = latLonToTablePos(tgt.lat, tgt.lon, 0.35);
+          const dist = start.distanceTo(end);
+          const mid = start.clone().add(end).multiplyScalar(0.5);
+          mid.y = TABLE_Y + Math.min(4.2, 0.9 + dist * 0.26);
+
+          const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+          const points = curve.getPoints(44);
+          const meta = CATEGORY_META[act.type] || CATEGORY_META.diplomacy;
+
+          const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+          const lineMat = new THREE.LineBasicMaterial({ color: meta.hex, transparent: true, opacity: 0.82 });
+          const line = new THREE.Line(lineGeo, lineMat);
+          arcsGroup.add(line);
+
+          // Traveling Glowing Pulse Particle
+          const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.12, 10, 10),
+            new THREE.MeshBasicMaterial({ color: meta.hex })
+          );
+          arcsGroup.add(dot);
+
+          animatedPulses.push({ curve, dot, t: Math.random(), speed: 0.005 + Math.random() * 0.002 });
+          activeArcObjects.push({ actionIdx: idx, mat: lineMat });
+        });
+      }
+
+      function highlightActionArc(actionIdx) {
+        activeArcObjects.forEach(obj => {
+          if (actionIdx === null) obj.mat.opacity = 0.82;
+          else obj.mat.opacity = obj.actionIdx === actionIdx ? 1.0 : 0.16;
+        });
+      }
+
+      function initWarRoom() {
+        const container = document.getElementById('viewport-container');
+        const canvas = document.getElementById('warroom-canvas');
+
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0a0b0e, 0.018);
+
+        camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 0.1, 150);
+        camera.position.set(0, 14.5, 19.5);
+
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.maxPolarAngle = Math.PI / 2 - 0.08;
+        controls.minDistance = 6.5;
+        controls.maxDistance = 32;
+        controls.target.set(0, TABLE_Y, 0);
+        controls.addEventListener('start', () => { camTween = null; });
+
+        // Ambient & Subtle Rim Lighting
+        scene.add(new THREE.AmbientLight(0xdbeafe, 0.35));
+        const rim = new THREE.DirectionalLight(0x94a3b8, 0.3);
+        rim.position.set(-12, 14, 12);
+        scene.add(rim);
+
+        arcsGroup = new THREE.Group();
+        ringsGroup = new THREE.Group();
+        pawnsGroup = new THREE.Group();
+        scene.add(arcsGroup, ringsGroup, pawnsGroup);
+
+        buildWarRoomEnvironment();
+        buildTacticalTable();
+        buildGeneralsAndMarkers();
+
+        window.addEventListener('resize', () => {
+          const w = container.clientWidth;
+          const h = container.clientHeight;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        });
+      }
+
+      // Project 3D Positions to 2D HTML Labels
+      function updateProjectedLabels() {
+        const container = document.getElementById('viewport-container');
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+
+        const projectOne = (item) => {
+          const v = item.pos.clone().project(camera);
+          if (v.z > 1) {
+            item.el.style.opacity = '0';
+            item.el.style.pointerEvents = 'none';
+            return;
+          }
+          const x = (v.x * 0.5 + 0.5) * w;
+          const y = (-v.y * 0.5 + 0.5) * h;
+          item.el.style.opacity = '1';
+          item.el.style.pointerEvents = 'auto';
+          item.el.style.left = `${x}px`;
+          item.el.style.top = `${y}px`;
+        };
+
+        for (const c of NATION_ORDER) {
+          projectOne(capitalLabels[c]);
+          projectOne(generalLabels[c]);
+        }
+        if (capitalLabels['P']) projectOne(capitalLabels['P']);
+      }
+
+      // Animation Loop
+      function animate() {
+        requestAnimationFrame(animate);
+        const now = performance.now();
+        const t = now * 0.001;
+
+        // Smooth Camera Tweening
+        if (camTween) {
+          const p = Math.min(1, (now - camTween.startTime) / camTween.duration);
+          const ease = 1 - Math.pow(1 - p, 3);
+          camera.position.lerpVectors(camTween.startPos, camTween.endPos, ease);
+          controls.target.lerpVectors(camTween.startTarget, camTween.endTarget, ease);
+          if (p >= 1) camTween = null;
+        }
+        controls.update();
+
+        // Animate Generals (Breathing, Head Turning, Active Leaning & Pointing)
+        for (const code of NATION_ORDER) {
+          const g = generals[code];
+          const isActive = Boolean(g.activeType);
+          const breath = Math.sin(t * 2.1 + g.phase) * 0.025;
+          const targetLean = isActive ? 0.28 : 0.13;
+          g.torso.rotation.x += (targetLean + breath - g.torso.rotation.x) * 0.08;
+          g.head.rotation.y = Math.sin(t * 0.9 + g.phase) * (isActive ? 0.22 : 0.12);
+
+          // Right arm gestures when nation is active in this turn
+          const armGesture = isActive ? (-0.28 + Math.sin(t * 4.0 + g.phase) * 0.14) : 0;
+          g.rightArm.rotation.x += (armGesture - g.rightArm.rotation.x) * 0.1;
+        }
+
+        // Animate Pulses along Tactical Arcs
+        for (const p of animatedPulses) {
+          p.t = (p.t + p.speed) % 1;
+          p.dot.position.copy(p.curve.getPointAt(p.t));
+        }
+
+        // Animate Mobilization Rings on Table
+        for (const r of animatedRings) {
+          const cycle = (t * 1.1 + r.phase) % 1;
+          const s = 0.7 + cycle * 1.9;
+          r.mesh.scale.set(s, s, 1);
+          r.mesh.material.opacity = (1 - cycle) * 0.85;
+        }
+
+        renderer.render(scene, camera);
+        updateProjectedLabels();
+      }
+
+      // =========================================================================
+      // 6. UI RENDERING: BOLLETTINO DI GUERRA & TIMELINE
+      // =========================================================================
+      function showToast(msg, colorClass = 'bg-amber-400') {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-msg').textContent = msg;
+        document.getElementById('toast-dot').className = `w-2 h-2 rounded-full ${colorClass}`;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 3200);
+      }
+
+      function renderTimeline() {
+        const container = document.getElementById('timeline-days');
+        container.innerHTML = '';
+        state.days.forEach((d, idx) => {
+          const btn = document.createElement('button');
+          const active = idx === state.currentDayIdx;
+          btn.className = active
+            ? 'px-3 py-1.5 rounded-xl font-mono text-xs font-bold bg-amber-500 text-slate-950 shadow-md shadow-amber-500/25 shrink-0 cursor-pointer transition'
+            : 'px-3 py-1.5 rounded-xl font-mono text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/70 shrink-0 cursor-pointer transition';
+          btn.textContent = `Giorno ${d.day}`;
+          btn.addEventListener('click', () => selectDay(idx));
+          container.appendChild(btn);
+          if (active) {
+            requestAnimationFrame(() => btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }));
+          }
+        });
+        document.getElementById('btn-prev-day').disabled = state.currentDayIdx <= 0;
+        document.getElementById('btn-next-day').disabled = state.currentDayIdx >= state.days.length - 1;
+      }
+
+      function renderBulletin(dayData) {
+        document.getElementById('bulletin-title').textContent = `BOLLETTINO DI GUERRA — GIORNO ${dayData.day}`;
+
+        const mobCount = dayData.mobilized.length;
+        const warCount = dayData.relations.filter(r => r.type === 'war').length +
+                         dayData.actions.filter(a => a.type === 'war').length;
+
+        const badge = document.getElementById('situation-badge');
+        if (warCount > 0) {
+          badge.textContent = 'CONFLITTO APERTO';
+          badge.className = 'font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider shrink-0 bg-red-500/20 text-red-300 border-red-500/50';
+        } else if (mobCount >= 4) {
+          badge.textContent = 'MOBILITAZIONE';
+          badge.className = 'font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider shrink-0 bg-amber-500/20 text-amber-300 border-amber-500/50';
+        } else {
+          badge.textContent = 'CRISI DIPLOMATICA';
+          badge.className = 'font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg border uppercase tracking-wider shrink-0 bg-sky-500/15 text-sky-300 border-sky-500/40';
+        }
+
+        // Mobilization Chips
+        document.getElementById('mob-summary-text').textContent = `${mobCount} / 9 attivi`;
+        const mobGrid = document.getElementById('mobilization-grid');
+        mobGrid.innerHTML = '';
+        for (const code of NATION_ORDER) {
+          const n = NATIONS[code];
+          const isMob = dayData.mobilized.includes(code);
+          const chip = document.createElement('button');
+          chip.className = isMob
+            ? 'px-2 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/50 text-left flex items-center gap-1.5 cursor-pointer hover:bg-amber-500/25 transition'
+            : 'px-2 py-1.5 rounded-lg bg-bunker/70 border border-slate-800 text-left flex items-center gap-1.5 opacity-60 cursor-pointer hover:opacity-100 transition';
+          chip.innerHTML = `
+            <span class="w-1.5 h-1.5 rounded-full shrink-0 ${isMob ? 'bg-amber-400 shadow-[0_0_6px_#f59e0b]' : 'bg-slate-600'}"></span>
+            <span class="font-mono text-[10px] font-bold ${isMob ? 'text-amber-300' : 'text-slate-400'}">${code}</span>
+            <span class="text-[10px] text-slate-300 truncate">${n.name.split(' ')[0]}</span>
+          `;
+          chip.addEventListener('click', () => focusOnNation(code));
+          mobGrid.appendChild(chip);
+        }
+
+        // Actions List
+        const listEl = document.getElementById('actions-list');
+        listEl.innerHTML = '';
+        const visibleActions = dayData.actions
+          .map((act, originalIdx) => ({ ...act, originalIdx }))
+          .filter(act => !(state.hideWait && act.type === 'wait'));
+
+        if (visibleActions.length === 0) {
+          listEl.innerHTML = `<div class="p-4 rounded-xl bg-card/70 border border-slate-800 text-center text-xs text-slate-400">Nessuna azione attiva in questo turno.</div>`;
+        } else {
+          visibleActions.forEach(act => {
+            const src = NATIONS[act.source];
+            const tgt = act.target ? NATIONS[act.target] : null;
+            const meta = CATEGORY_META[act.type] || CATEGORY_META.diplomacy;
+
+            const card = document.createElement('div');
+            card.className = `p-3 rounded-xl bg-card/90 hover:bg-slate-800/80 border border-slate-800 transition cursor-pointer ${state.selectedActionIdx === act.originalIdx ? 'action-card-active' : ''}`;
+            card.innerHTML = `
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-bunker text-amber-400 border border-amber-500/30">[${src.code}]</span>
+                  <span class="text-xs font-semibold text-slate-100 truncate">${src.name}</span>
+                  ${tgt ? `<span class="text-slate-500 text-xs">→</span><span class="font-mono text-[11px] font-semibold text-sky-300 truncate">[${tgt.code}] ${tgt.name}</span>` : ''}
+                </div>
+                <span class="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md border shrink-0 ${meta.badge}">${meta.label}</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">${act.text}</p>
+            `;
+            card.addEventListener('click', () => {
+              state.selectedActionIdx = act.originalIdx;
+              highlightActionArc(act.originalIdx);
+              renderBulletin(dayData);
+              focusOnNation(act.source);
+            });
+            listEl.appendChild(card);
+          });
+        }
+
+        // Final Winner & Coalition Power Summary (shown on the last day)
+        const winEl = document.getElementById('final-winner-section');
+        if (winEl) {
+          const isLastDay = state.currentDayIdx === state.days.length - 1;
+          if (!isLastDay) {
+            winEl.classList.add('hidden');
+            winEl.innerHTML = '';
+          } else {
+            winEl.classList.remove('hidden');
+            const adj = {}, warCnt = {}, allyCnt = {};
+            NATION_ORDER.forEach(c => { adj[c] = []; warCnt[c] = 0; allyCnt[c] = 0; });
+            dayData.relations.forEach(r => {
+              if (r.type === 'alliance' && adj[r.a] && adj[r.b]) {
+                adj[r.a].push(r.b); adj[r.b].push(r.a);
+                allyCnt[r.a]++; allyCnt[r.b]++;
+              } else if (r.type === 'war' && warCnt[r.a] !== undefined && warCnt[r.b] !== undefined) {
+                warCnt[r.a]++; warCnt[r.b]++;
+              }
+            });
+
+            const ew = ERA_WEIGHTS_MAP[currentScenarioKey] || ERA_WEIGHTS_MAP.WWII;
+            const scores = {};
+            NATION_ORDER.forEach(c => {
+              const st = WWII_POWER_STATS[c];
+              const majorFoes = dayData.relations.filter(r => r.type === 'war' && (r.a === c || r.b === c)).filter(r => {
+                const foe = WWII_POWER_STATS[r.a === c ? r.b : r.a];
+                return foe && (foe.naval >= 1.0 || foe.ind >= 7.0);
+              }).length;
+              const effInd = st.ind * Math.max(0.55, Math.min(1.15, 1.0 - 0.12 * majorFoes + 0.06 * allyCnt[c]));
+              const base = st.army * ew.army + st.naval * ew.naval + st.pop * ew.pop + st.tech * ew.tech + effInd * ew.ind;
+              const mobMult = dayData.mobilized.includes(c) ? 1.25 : 1.0;
+              const mult = mobMult * (1.0 + 0.15 * allyCnt[c]) * Math.max(0.5, 1.0 - 0.10 * warCnt[c]);
+              scores[c] = Math.round(base * mult * 100) / 100;
+            });
+
+            const vis = new Set();
+            const allianceBlocs = [];
+            const neutrals = [];
+            for (const c of NATION_ORDER) {
+              if (vis.has(c)) continue;
+              const comp = [], q = [c]; vis.add(c);
+              while (q.length) {
+                const cur = q.shift(); comp.push(cur);
+                for (const nx of adj[cur]) if (!vis.has(nx)) { vis.add(nx); q.push(nx); }
+              }
+              const tot = Math.round(comp.reduce((s, m) => s + scores[m], 0) * 100) / 100;
+              if (comp.length >= 2) allianceBlocs.push({ members: comp, total: tot });
+              else neutrals.push(c);
+            }
+            allianceBlocs.sort((a, b) => b.total - a.total);
+            const leftBloc = allianceBlocs[0] || { members: [], total: 0 };
+            const rightBloc = allianceBlocs[1] || { members: [], total: 0 };
+            const SHORT_NAMES = ACTIVE_SHORT_NAMES;
+            const extraNeutrals = allianceBlocs.slice(2).flatMap(b => b.members);
+            const allNeutrals = [...neutrals, ...extraNeutrals];
+            const neutralTotal = Math.round(allNeutrals.reduce((s, m) => s + scores[m], 0) * 100) / 100;
+            const grandTotal = Math.max(leftBloc.total + neutralTotal + rightBloc.total, 1);
+            const leftPct = ((leftBloc.total / grandTotal) * 100).toFixed(1);
+            const neutPct = ((neutralTotal / grandTotal) * 100).toFixed(1);
+            const rightPct = ((rightBloc.total / grandTotal) * 100).toFixed(1);
+
+            const renderMiniCol = (codes, colorCls) => codes.length === 0
+              ? `<div class="text-[10px] text-slate-500 italic">—</div>`
+              : codes.map(c => `<div class="flex items-center justify-between gap-1 text-[10px] py-0.5">
+                  <span class="font-semibold ${colorCls} truncate">[${c}] ${SHORT_NAMES[c] || NATIONS[c].name}</span>
+                  <span class="font-mono text-slate-300 shrink-0">${scores[c]}</span>
+                </div>`).join('');
+
+            const hasSecretVotes = Object.keys(state.secretVotes || {}).length > 0;
+            const isNeutralVote = c => hasSecretVotes && state.secretVotes[c]?.vote === '0';
+            const sumScore = arr => Math.round(arr.reduce((s, m) => s + scores[m], 0) * 100) / 100;
+
+            const col1Members = leftBloc.members.filter(c => !isNeutralVote(c));
+            const col3Members = rightBloc.members.filter(c => !isNeutralVote(c));
+            const col2Members = [
+              ...allNeutrals,
+              ...leftBloc.members.filter(isNeutralVote),
+              ...rightBloc.members.filter(isNeutralVote)
+            ];
+
+            const col1Total = sumScore(col1Members);
+            const col2Total = sumScore(col2Members);
+            const col3Total = sumScore(col3Members);
+
+            const barTitle = `Esito Finale (1 / X / 2) — Giorno ${dayData.day}`;
+            const winTag = col1Total >= col3Total
+              ? `Vince 1 (${col1Total} pt)`
+              : `Vince 2 (${col3Total} pt)`;
+            const winBadgeCls = col1Total >= col3Total
+              ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400/40'
+              : 'bg-sky-500/25 text-sky-300 border-sky-400/40';
+
+            const col1Label = '1 · Blocco 1'; const col1ValCls = 'text-emerald-300'; const col1TextCls = 'text-emerald-100'; const col1BoxCls = 'bg-emerald-950/35 border-emerald-500/30'; const col1BarCls = 'bg-emerald-500';
+            const col2Label = 'X · Neutrali'; const col2ValCls = 'text-slate-300'; const col2TextCls = 'text-slate-200'; const col2BoxCls = 'bg-slate-800/60 border-slate-600/40'; const col2BarCls = 'bg-slate-400';
+            const col3Label = '2 · Blocco 2'; const col3ValCls = 'text-sky-300'; const col3TextCls = 'text-sky-100'; const col3BoxCls = 'bg-sky-950/35 border-sky-500/30'; const col3BarCls = 'bg-sky-500';
+
+            const barTotal = Math.max(col1Total + col2Total + col3Total, 1);
+            const c1Pct = ((col1Total / barTotal) * 100).toFixed(1);
+            const c2Pct = ((col2Total / barTotal) * 100).toFixed(1);
+            const c3Pct = ((col3Total / barTotal) * 100).toFixed(1);
+
+            const rankedNations = [...NATION_ORDER].sort((a, b) => scores[b] - scores[a]);
+            winEl.innerHTML = `
+              <div class="p-3.5 rounded-xl bg-gradient-to-br from-amber-500/15 to-slate-900/90 border border-amber-500/50 shadow-lg space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">${barTitle}</span>
+                  <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded border ${winBadgeCls}">${winTag}</span>
+                </div>
+
+                <!-- Power Balance Bar -->
+                <div>
+                  <div class="flex justify-between font-mono text-[10px] mb-1">
+                    <span class="${col1ValCls} font-bold">${col1Label.split(' · ')[0]}: ${col1Total}</span>
+                    <span class="${col2ValCls} font-bold">${col2Label.split(' · ')[0]}: ${col2Total}</span>
+                    <span class="${col3ValCls} font-bold">${col3Label.split(' · ')[0]}: ${col3Total}</span>
+                  </div>
+                  <div class="w-full h-3 rounded-full overflow-hidden bg-slate-800 flex border border-slate-700">
+                    <div style="width:${c1Pct}%" class="${col1BarCls} h-full transition-all"></div>
+                    <div style="width:${c2Pct}%" class="${col2BarCls} h-full transition-all"></div>
+                    <div style="width:${c3Pct}%" class="${col3BarCls} h-full transition-all"></div>
+                  </div>
+                </div>
+
+                <!-- 3-Column Split -->
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                  <div class="p-2 rounded-lg border ${col1BoxCls}">
+                    <div class="font-mono text-[9px] font-bold ${col1ValCls} uppercase mb-1">${col1Label}</div>
+                    ${renderMiniCol(col1Members, col1TextCls)}
+                  </div>
+                  <div class="p-2 rounded-lg border ${col2BoxCls}">
+                    <div class="font-mono text-[9px] font-bold ${col2ValCls} uppercase mb-1">${col2Label}</div>
+                    ${renderMiniCol(col2Members, col2TextCls)}
+                  </div>
+                  <div class="p-2 rounded-lg border ${col3BoxCls}">
+                    <div class="font-mono text-[9px] font-bold ${col3ValCls} uppercase mb-1">${col3Label}</div>
+                    ${renderMiniCol(col3Members, col3TextCls)}
+                  </div>
+                </div>
+
+                <!-- Full 9-Nation Ranking -->
+                <div class="pt-2 border-t border-slate-700/70 space-y-1">
+                  ${(() => {
+                    const votes = Object.values(state.secretVotes || {});
+                    if (!votes.length) return `<div class="font-mono text-[10px] font-bold text-amber-300/90 uppercase mb-1">Classifica Completa (9 Paesi)</div>`;
+                    const cntX = votes.filter(v => v.vote === 'X').length;
+                    const cnt0 = votes.filter(v => v.vote === '0').length;
+                    const cntY = votes.filter(v => v.vote === 'Y').length;
+                    return `<div class="flex items-center justify-between mb-1">
+                      <span class="font-mono text-[10px] font-bold text-amber-300/90 uppercase">Classifica Completa (9 Paesi)</span>
+                      <span class="font-mono text-[9px] text-slate-300">Voti Segreti: <span class="text-rose-300">X:${cntX}</span> · <span class="text-slate-300">0:${cnt0}</span> · <span class="text-emerald-300">Y:${cntY}</span></span>
+                    </div>`;
+                  })()}
+                  ${rankedNations.map((c, idx) => {
+                    const isB1 = col1Members.includes(c);
+                    const isB2 = col3Members.includes(c);
+                    const [fLabel, fCls] = isB1
+                      ? ['1 · Blocco 1', 'text-emerald-300 border-emerald-500/40 bg-emerald-950/40']
+                      : (isB2
+                        ? ['2 · Blocco 2', 'text-sky-300 border-sky-500/40 bg-sky-950/40']
+                        : ['X · Neutrale', 'text-slate-300 border-slate-600 bg-slate-800']);
+                    const sv = (state.secretVotes || {})[c];
+                    const safeReason = sv ? String(sv.reason || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
+                    const labelText = sv ? `${fLabel} · Voto ${sv.vote}` : fLabel;
+                    const badgeHtml = `<span class="font-mono text-[9px] px-1.5 py-0.2 rounded border ${sv ? 'cursor-help ' : ''}${fCls}"${sv ? ` title="${safeReason}"` : ''}>${labelText}</span>`;
+                    return `<div class="flex items-center justify-between text-[11px]">
+                      <span class="text-slate-200 font-medium">#${idx + 1} [${c}] ${NATIONS[c].name} ${badgeHtml}</span>
+                      <span class="font-mono text-amber-300 font-semibold">${scores[c]}</span>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        // Active Relations
+        const relEl = document.getElementById('relations-list');
+        relEl.innerHTML = '';
+        if (dayData.relations.length === 0) {
+          relEl.innerHTML = `<div class="p-3 rounded-xl bg-bunker/70 border border-slate-800 text-xs text-slate-400 font-mono">Nessun trattato o conflitto formalizzato (matrice *-*).</div>`;
+        } else {
+          dayData.relations.forEach(rel => {
+            const nA = NATIONS[rel.a], nB = NATIONS[rel.b];
+            const cls = rel.type === 'war'
+              ? 'border-red-500/40 bg-red-950/30 text-red-200'
+              : (rel.type === 'alliance' ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200' : 'border-sky-500/40 bg-sky-950/30 text-sky-200');
+            const row = document.createElement('div');
+            row.className = `px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 ${cls}`;
+            row.innerHTML = `
+              <span class="font-semibold">[${nA.code}] ${nA.name} ↔ [${nB.code}] ${nB.name}</span>
+              <span class="font-mono text-[10px] uppercase tracking-wider shrink-0">${rel.label}</span>
+            `;
+            relEl.appendChild(row);
+          });
+        }
+      }
+
+      function selectDay(idx) {
+        if (idx < 0 || idx >= state.days.length) return;
+        state.currentDayIdx = idx;
+        state.selectedActionIdx = null;
+        const dayData = state.days[idx];
+        try { renderTimeline(); } catch (e) { console.error('renderTimeline error:', e); }
+        try { renderEscalationAndScrubber(); } catch (e) { console.error('renderEscalationAndScrubber error:', e); }
+        try { renderBulletin(dayData); } catch (e) { console.error('renderBulletin error:', e); }
+        try { renderFactionComparison(dayData); } catch (e) { console.error('renderFactionComparison error:', e); }
+        try { if (typeof arcsGroup !== 'undefined' && arcsGroup) { renderSceneForDay(dayData); applyVisualFiltersAndHeatmap(dayData); } } catch (e) { console.error('renderSceneForDay error:', e); }
+      }
+
+      function togglePlay() {
+        state.isPlaying = !state.isPlaying;
+        document.getElementById('icon-play').classList.toggle('hidden', state.isPlaying);
+        document.getElementById('icon-pause').classList.toggle('hidden', !state.isPlaying);
+        document.getElementById('play-label').textContent = state.isPlaying ? 'Pausa' : 'Play';
+        if (state.isPlaying) {
+          state.playInterval = setInterval(() => {
+            selectDay((state.currentDayIdx + 1) % state.days.length);
+          }, 3600);
+        } else {
+          clearInterval(state.playInterval);
+        }
+      }
+
+      // =========================================================================
+      // 6B. UNIFIED THEME, ESCALATION TIMELINE, FACTION COMPARISON & FILTERS
+      // =========================================================================
+      const hudState = {
+        theme: 'europa',
+        filters: { alliances: true, trade: true, military: true, heatmap: false }
+      };
+
+      function applyTheme(themeKey) {
+        hudState.theme = themeKey;
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          const active = btn.dataset.theme === themeKey;
+          btn.className = active
+            ? 'theme-btn px-2 py-1 rounded-md bg-amber-500/25 text-amber-200 border border-amber-500/50 text-[10px] font-semibold transition cursor-pointer'
+            : 'theme-btn px-2 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-medium transition cursor-pointer';
+        });
+
+        const vp = document.getElementById('viewport-container');
+        if (themeKey === 'cyber') {
+          if (vp) vp.style.background = 'radial-gradient(circle at 50% 45%, #06202b 0%, #02060c 85%)';
+          if (scene) {
+            scene.background = new THREE.Color(0x030912);
+            if (scene.fog) scene.fog.color.setHex(0x030912);
+          }
+        } else if (themeKey === 'bunker') {
+          if (vp) vp.style.background = 'radial-gradient(circle at 50% 45%, #1d150c 0%, #070605 85%)';
+          if (scene) {
+            scene.background = new THREE.Color(0x090705);
+            if (scene.fog) scene.fog.color.setHex(0x090705);
+          }
+        } else {
+          if (vp) vp.style.background = 'radial-gradient(circle at 50% 45%, #181613 0%, #090a0d 80%)';
+          if (scene) {
+            scene.background = new THREE.Color(0x0a0b0e);
+            if (scene.fog) scene.fog.color.setHex(0x0a0b0e);
+          }
+        }
+      }
+
+      function computeDayEscalation(day) {
+        if (!day || !day.actions) return 10;
+        let score = 15;
+        day.actions.forEach(a => {
+          const t = (a.type || a.action || '').toLowerCase();
+          if (t.includes('war') || t.includes('attack') || t.includes('invad')) score += 28;
+          else if (t.includes('mobiliz') || t.includes('ultimatum')) score += 16;
+          else if (t.includes('treaty') || t.includes('alliance') || t.includes('peace')) score -= 5;
+          else score += 4;
+        });
+        return Math.max(8, Math.min(100, score));
+      }
+
+      function renderEscalationAndScrubber() {
+        const chart = document.getElementById('escalation-chart');
+        const scrubber = document.getElementById('timeline-scrubber');
+        const readout = document.getElementById('timeline-turn-readout');
+        if (!chart || !scrubber || !readout || !state.days.length) return;
+
+        scrubber.max = Math.max(0, state.days.length - 1);
+        scrubber.value = state.currentDayIdx;
+        readout.textContent = `T${state.currentDayIdx + 1} / ${state.days.length}`;
+
+        const scores = state.days.map(d => computeDayEscalation(d));
+        const maxScore = Math.max(...scores, 1);
+        chart.innerHTML = scores.map((s, idx) => {
+          const hPct = Math.max(18, Math.round((s / maxScore) * 100));
+          const isCurrent = idx === state.currentDayIdx;
+          const isCritical = s >= 65;
+          const color = isCurrent
+            ? 'bg-amber-400'
+            : (isCritical ? 'bg-red-500/85 hover:bg-red-400' : 'bg-sky-500/60 hover:bg-sky-400');
+          return `<button data-jump-day="${idx}" title="Turno ${idx + 1} — Escalation ${s}%${isCritical ? ' (Evento Critico)' : ''}" class="flex-1 h-full flex items-end cursor-pointer group">
+            <span class="w-full rounded-t-sm transition-all ${color}" style="height:${hPct}%"></span>
+          </button>`;
+        }).join('');
+
+        chart.querySelectorAll('[data-jump-day]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (state.isPlaying) togglePlay();
+            selectDay(parseInt(btn.dataset.jumpDay, 10));
+          });
+        });
+      }
+
+      function renderFactionComparison(dayData) {
+        const container = document.getElementById('faction-comparison-list');
+        if (!container || !dayData) return;
+        const nations = Object.keys(NATIONS || {}).slice(0, 6);
+        if (!nations.length) return;
+
+        container.innerHTML = nations.map((code, idx) => {
+          const n = NATIONS[code];
+          const mob = (dayData.mobilized || {})[code] ? 18 : 0;
+          const res = Math.max(25, Math.min(98, 78 - (state.currentDayIdx * 6) - (idx * 3)));
+          const mor = Math.max(20, Math.min(99, 82 - (state.currentDayIdx * 4) + (mob ? 8 : 0)));
+          const mil = Math.max(30, Math.min(100, 65 + mob + (idx % 3) * 7));
+          const stb = Math.max(20, Math.min(95, 80 - (state.currentDayIdx * 5) - (mob ? 6 : 0)));
+          return `
+            <div class="p-2 rounded-xl bg-bunker/70 border border-slate-800/90">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-mono text-[10px] font-bold text-amber-100">${n ? n.name : code}</span>
+                <span class="font-mono text-[9px] text-slate-400">R:${res} · M:${mor} · F:${mil} · S:${stb}</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1 h-1.5">
+                <div class="bg-slate-800 rounded-full overflow-hidden" title="Risorse ${res}%"><div class="h-full bg-amber-400" style="width:${res}%"></div></div>
+                <div class="bg-slate-800 rounded-full overflow-hidden" title="Morale ${mor}%"><div class="h-full bg-sky-400" style="width:${mor}%"></div></div>
+                <div class="bg-slate-800 rounded-full overflow-hidden" title="Forza Militare ${mil}%"><div class="h-full bg-red-500" style="width:${mil}%"></div></div>
+                <div class="bg-slate-800 rounded-full overflow-hidden" title="Stabilità ${stb}%"><div class="h-full bg-emerald-400" style="width:${stb}%"></div></div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      function applyVisualFiltersAndHeatmap(dayData) {
+        if (typeof arcsGroup !== 'undefined' && arcsGroup) {
+          arcsGroup.children.forEach(obj => {
+            if (obj.userData && obj.userData.isHeatmapHotspot) return;
+            const cat = (obj.userData && obj.userData.category) || 'military';
+            if (cat === 'alliance') obj.visible = hudState.filters.alliances;
+            else if (cat === 'trade') obj.visible = hudState.filters.trade;
+            else obj.visible = hudState.filters.military;
+          });
+        }
+        // Heatmap hotspots on tactical table
+        if (typeof arcsGroup !== 'undefined' && arcsGroup && hudState.filters.heatmap && dayData) {
+          Object.keys(NATIONS || {}).forEach(code => {
+            const n = NATIONS[code];
+            if (!n || typeof n.lat !== 'number') return;
+            const isHot = (dayData.mobilized && dayData.mobilized[code]) || (dayData.actions || []).some(a => a.from === code || a.to === code);
+            if (!isHot) return;
+            const pos = latLonToTablePos(n.lat, n.lon, 0.03);
+            const ringGeo = new THREE.RingGeometry(0.35, 0.85, 24);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.42, side: THREE.DoubleSide });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(pos.x, TABLE_Y + 0.035, pos.z);
+            ring.userData.isHeatmapHotspot = true;
+            arcsGroup.add(ring);
+          });
+        }
+      }
+
+      // =========================================================================
+      // 7. UI EVENTS & BOOTSTRAP
+      // =========================================================================
+      function bindUIEvents() {
+        // Theme Switcher
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
+        });
+
+        // Visual Filters
+        const filterMap = {
+          'filter-alliances': 'alliances',
+          'filter-trade': 'trade',
+          'filter-military': 'military',
+          'filter-heatmap': 'heatmap'
+        };
+        Object.keys(filterMap).forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener('click', () => {
+            const key = filterMap[id];
+            hudState.filters[key] = !hudState.filters[key];
+            el.classList.toggle('opacity-40', !hudState.filters[key]);
+            const dayData = state.days[state.currentDayIdx];
+            if (typeof arcsGroup !== 'undefined' && arcsGroup) {
+              renderSceneForDay(dayData);
+              applyVisualFiltersAndHeatmap(dayData);
+            }
+          });
+        });
+
+        // Timeline Scrubber
+        const scrubber = document.getElementById('timeline-scrubber');
+        if (scrubber) {
+          scrubber.addEventListener('input', (e) => {
+            if (state.isPlaying) togglePlay();
+            selectDay(parseInt(e.target.value, 10));
+          });
+        }
+        document.getElementById('btn-prev-day').addEventListener('click', () => {
+          if (state.isPlaying) togglePlay();
+          selectDay(state.currentDayIdx - 1);
+        });
+        document.getElementById('btn-next-day').addEventListener('click', () => {
+          if (state.isPlaying) togglePlay();
+          selectDay(state.currentDayIdx + 1);
+        });
+        document.getElementById('btn-play-pause').addEventListener('click', togglePlay);
+
+        // Camera Preset Buttons
+        const setActiveCamBtn = (activeId) => {
+          document.querySelectorAll('.cam-preset-btn').forEach(btn => {
+            const isActive = btn.id === activeId;
+            btn.className = isActive
+              ? 'cam-preset-btn px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/50 text-[11px] font-semibold transition cursor-pointer'
+              : 'cam-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer';
+          });
+        };
+        document.getElementById('btn-cam-europe').addEventListener('click', () => {
+          setActiveCamBtn('btn-cam-europe');
+          tweenCamera(new THREE.Vector3(0, 11.4, 8.2), new THREE.Vector3(0, TABLE_Y, 0.2));
+        });
+        document.getElementById('btn-cam-overview').addEventListener('click', () => {
+          setActiveCamBtn('btn-cam-overview');
+          tweenCamera(new THREE.Vector3(0, 14.5, 19.5), new THREE.Vector3(0, TABLE_Y, 0));
+        });
+        document.getElementById('btn-cam-table').addEventListener('click', () => {
+          setActiveCamBtn('btn-cam-table');
+          tweenCamera(new THREE.Vector3(0, 16.5, 4.5), new THREE.Vector3(0, TABLE_Y, 0));
+        });
+        document.getElementById('btn-cam-generals').addEventListener('click', () => {
+          setActiveCamBtn('btn-cam-generals');
+          tweenCamera(new THREE.Vector3(-12.5, 7.2, 11.5), new THREE.Vector3(0, TABLE_Y + 0.6, 0));
+        });
+
+        document.getElementById('toggle-hide-wait').addEventListener('change', (e) => {
+          state.hideWait = e.target.checked;
+          renderBulletin(state.days[state.currentDayIdx]);
+        });
+
+        // Import Modal
+        const modal = document.getElementById('import-modal');
+        const openModal = () => { modal.classList.remove('hidden'); modal.classList.add('flex'); };
+        const closeModal = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+
+        document.getElementById('btn-open-import').addEventListener('click', openModal);
+        document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+        document.getElementById('btn-cancel-modal').addEventListener('click', closeModal);
+
+        document.getElementById('btn-load-demo').addEventListener('click', () => {
+          switchScenario(currentScenarioKey, true);
+          closeModal();
+        });
+
+        document.getElementById('input-log-file').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const text = ev.target.result || '';
+            document.getElementById('input-raw-log').value = text;
+            const trigMatch = text.match(/^Trigger:\s*(.+)$/m);
+            if (trigMatch) {
+              document.getElementById('input-trigger').value = trigMatch[1].trim();
+            }
+            document.getElementById('btn-parse-log').click();
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-parse-log').addEventListener('click', () => {
+          try {
+            const raw = document.getElementById('input-raw-log').value.trim();
+            if (!raw) {
+              showToast('Incolla prima i log del terminale di WarPrediction', 'bg-amber-400');
+              return;
+            }
+            const parsed = parseWarPredictionLog(raw);
+            if (parsed.length === 0) {
+              showToast('Nessun turno valido trovato nel log incollato', 'bg-red-400');
+              return;
+            }
+            const trigMatch = raw.match(/^Trigger:\s*(.+)$/im);
+            state.days = parsed;
+            state.trigger = trigMatch ? trigMatch[1].trim() : ((SCENARIO_PRESETS[currentScenarioKey] && SCENARIO_PRESETS[currentScenarioKey].trigger) || DEMO_TRIGGER);
+            document.getElementById('trigger-text').textContent = state.trigger;
+            document.getElementById('data-source-badge').textContent = `LOG ${parsed.length}G`;
+            if (state.isPlaying) togglePlay();
+            closeModal();
+            selectDay(0);
+            showToast(`Importati ${parsed.length} giorni nella Sala Operativa 3D!`, 'bg-emerald-400');
+          } catch (err) {
+            console.error('Errore btn-parse-log:', err);
+            showToast('Errore importazione: ' + err.message, 'bg-red-400');
+          }
+        });
+      }
+
+      window.onload = function () {
+        try {
+          bindUIEvents();
+        } catch (err) {
+          console.error('Errore bindUIEvents:', err);
+        }
+        try {
+          initWarRoom();
+          selectDay(0);
+          animate();
+        } catch (err) {
+          console.error('Errore avvio Sala Operativa 3D:', err);
+          try { selectDay(0); } catch (_) {}
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
